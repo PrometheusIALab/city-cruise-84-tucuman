@@ -149,6 +149,128 @@
       const noYear=s.replace(/ DE \d{4}$/,''), bare=noYear.replace(/^(AV|PJE)\. /,''), last=bare.split(' ').pop();
       return [...new Set([s,noYear,bare,/^[A-ZÑ]{4,}$/.test(last)&&!/^(SAN|SANTA|LA|LAS|LOS|DON|RIO) \S+$/.test(bare)?last:bare])];
     };
+
+    // ---------- Pintura de la calle: se calcula aparte del dibujo para poder verificarla ----------
+    // Una pieza es un rectángulo orientado: centro, dirección (ux,uy), medio largo y medio ancho.
+    const piece=(x,y,ux,uy,hl,hw)=>({x,y,ux,uy,hl,hw});
+    function touches(a,b,m=0){
+      const dx=b.x-a.x, dy=b.y-a.y;
+      for(const [ax,ay] of [[a.ux,a.uy],[-a.uy,a.ux],[b.ux,b.uy],[-b.uy,b.ux]]){
+        const r=q=>q.hl*Math.abs(q.ux*ax+q.uy*ay)+q.hw*Math.abs(q.ux*ay-q.uy*ax);
+        if(Math.abs(dx*ax+dy*ay)>=r(a)+r(b)+m)return false;
+      }
+      return true;
+    }
+    const segDist=(x,y,e)=>{const t=Math.max(0,Math.min(e.len,(x-e.x)*e.dx+(y-e.y)*e.dy));return Math.hypot(x-e.x-t*e.dx,y-e.y-t*e.dy);};
+    // ¿La pieza pisa el asfalto de otra calle? Las calzadas paralelas (avenidas) no cuentan.
+    function onCross(q,own){
+      for(let i=-1;i<=1;i+=.5)for(let j=-1;j<=1;j+=.25){
+        const x=q.x+q.ux*q.hl*i-q.uy*q.hw*j, y=q.y+q.uy*q.hl*i+q.ux*q.hw*j;
+        for(const e of tiles.get(key(Math.floor(x/CELL),Math.floor(y/CELL)))||[])
+          if(!own.has(e)&&Math.abs(e.dx*q.ux+e.dy*q.uy)<.87&&segDist(x,y,e)<e.half-.5)return true;
+      }
+      return false;
+    }
+    let markCache=null;
+    function markings(){
+      if(markCache)return markCache;
+      const incid=nodes.map(()=>[]); for(const e of edges){incid[e.u].push(e);if(e.v!==e.u)incid[e.v].push(e);}
+      const other=(e,n)=>e.u===n?e.v:e.u, isJ=n=>deg[n].size>=3;
+      // Cadena: desde un cruce por un tramo, siguiendo los nodos intermedios hasta el próximo cruce o el final.
+      function chain(n,e){
+        const segs=[]; let at=n, len=0; const seen=new Set();
+        while(e&&!seen.has(e)){
+          seen.add(e); const to=other(e,at); segs.push({e,from:at,start:len}); len+=e.len; at=to;
+          if(isJ(at))break; e=incid[at].find(f=>!seen.has(f));
+        }
+        return {node:n,end:at,segs,len,own:new Set(seen)};
+      }
+      // Dos cruces tan juntos que no entra una senda entre ellos son un mismo cruce (avenidas de dos manos).
+      const boss=nodes.map((_,i)=>i), find=i=>boss[i]===i?i:(boss[i]=find(boss[i]));
+      const arms=[];
+      for(let n=0;n<nodes.length;n++)if(isJ(n))for(const e of incid[n]){
+        const c=chain(n,e); arms.push(c);
+        if(isJ(c.end)&&c.len<nodeHalf[n]+nodeHalf[c.end]+14)boss[find(n)]=find(c.end);
+      }
+      const groups=new Map();
+      for(const c of arms){const g=find(c.node); if(!groups.has(g))groups.set(g,[]);
+        if(!(isJ(c.end)&&find(c.end)===g))groups.get(g).push(c);}
+      const at=(c,d)=>{const sg=c.segs.findLast(x=>x.start<=d)||c.segs[0], e=sg.e, sign=e.u===sg.from?1:-1, t=d-sg.start;
+        const [x,y]=nodes[sg.from]; return {e,x:x+e.dx*sign*t,y:y+e.dy*sign*t,ux:e.dx*sign,uy:e.dy*sign,t};};
+      const crossings=[];
+      for(const [id,list] of groups){
+        // Es un cruce solo si llegan calles en direcciones distintas (una bifurcación no cuenta).
+        const dirs2=list.map(c=>at(c,0));
+        if(!dirs2.some((a,i)=>dirs2.some((b,j)=>j>i&&Math.abs(a.ux*b.ux+a.uy*b.uy)<.87)))continue;
+        for(const c of list)crossings.push({id,c});
+      }
+      const zebras=[], missing=[];
+      // Primero las avenidas, para que las calles se acomoden a ellas.
+      crossings.sort((a,b)=>b.c.segs[0].e.half-a.c.segs[0].e.half);
+      for(const {id,c} of crossings){
+        const max=c.len-(isJ(c.end)?nodeHalf[c.end]:0)-5;
+        let done=false;
+        for(let d=7;d<=max&&!done;d+=1){
+          const p=at(c,d), q=piece(p.x,p.y,p.ux,p.uy,4,p.e.half-3);
+          if(onCross(q,c.own))continue;
+          const hit=zebras.find(z=>touches(z,q,2));
+          if(!hit){Object.assign(q,{node:c.node,group:id,edges:[p.e],far:d+4,arms:1});zebras.push(q);done=true;break;}
+          // Paralelas que se pisan (dos manos pegadas): se unen en una sola senda más ancha.
+          const par=Math.abs(hit.ux*q.ux+hit.uy*q.uy)>.95, along=(q.x-hit.x)*hit.ux+(q.y-hit.y)*hit.uy;
+          if(par&&Math.abs(along)<14){
+            const side=(q.x-hit.x)*-hit.uy+(q.y-hit.y)*hit.ux, lo=Math.min(-hit.hw,side-q.hw), hi=Math.max(hit.hw,side+q.hw), mid=(lo+hi)/2;
+            const wide={...hit,x:hit.x-hit.uy*mid,y:hit.y+hit.ux*mid,hw:(hi-lo)/2};
+            if(zebras.some(z=>z!==hit&&touches(z,wide,1)))continue;
+            Object.assign(hit,wide); hit.arms++; hit.edges.push(p.e); done=true;
+          }
+        }
+        if(!done)missing.push({node:c.node,x:nodes[c.node][0],y:nodes[c.node][1],len:c.len,name:c.segs[0].e.name,deadEnd:deg[c.end].size===1});
+      }
+      // Flechas y nombres: solo donde no pisan sendas, cruces ni otra pintura.
+      const arrows=[], labels=[], dashes=[];
+      const free=(q,own,list,m)=>!zebras.some(z=>touches(z,q,m))&&!onCross(q,own)&&!list.some(o=>touches(o,q,3));
+      const order=t0=>t1=>pref=>{const out=[];for(let k=0;k<=t1-t0;k++)for(const t of k?[pref-k,pref+k]:[pref])if(t>=t0&&t<=t1)out.push(t);return out;};
+      const solo=e=>new Set([e,...incid[e.u].concat(incid[e.v]).filter(f=>Math.abs(f.dx*e.dx+f.dy*e.dy)>.87)]);
+      for(const e of edges){
+        const own=solo(e), cu=cross(e.u), cv=cross(e.v), t0=cu?cu+13:6, t1=e.len-(cv?cv+13:6);
+        const room=t1-t0-(e.oneway?20:8);
+        const lx=e.x+e.dx*e.len/2, ly=e.y+e.dy*e.len/2;
+        let label=null;
+        if(e.name&&!labels.some(q=>q.name===e.name&&Math.hypot(q.x-lx,q.y-ly)<90))
+          for(const text of labelsFor(e.name)){
+            const w=text.length*8; if(w>room)continue;               // Press Start 2P de 8 px: 8 px por letra
+            const t=order(t0+w/2)(t1-w/2)((t0+t1)/2-(e.oneway||0)*8).find(t=>
+              free(piece(e.x+e.dx*t,e.y+e.dy*t,e.dx,e.dy,w/2,5),own,labels,2));
+            if(t!==undefined){label=piece(e.x+e.dx*t,e.y+e.dy*t,e.dx,e.dy,w/2,5);Object.assign(label,{text,name:e.name,e,t});labels.push(label);break;}
+          }
+        if(e.oneway&&(label||e.len>55)){
+          const s=e.oneway>0?1:-1, pref=label?(s>0?e.len-(cv?cv+20:12):(cu?cu+20:12)):e.len/2;
+          for(const t of order(8)(e.len-8)(Math.round(pref))){
+            const q=piece(e.x+e.dx*t,e.y+e.dy*t,e.dx*s,e.dy*s,6,5);
+            if(free(q,own,[...labels,...arrows],4)&&!arrows.some(o=>Math.hypot(o.x-q.x,o.y-q.y)<40)){q.e=e;arrows.push(q);break;}
+          }
+        }
+        if(!e.oneway&&t1-t0>20)for(let t=t0;t+8<=t1;t+=16){
+          const q=piece(e.x+e.dx*(t+4),e.y+e.dy*(t+4),e.dx,e.dy,4,1);
+          if(free(q,own,labels,3))dashes.push(q);
+        }
+      }
+      // Hasta dónde llega la senda en cada tramo: el tráfico frena antes.
+      for(const z of zebras)for(const e of z.edges){
+        for(const n of [e.u,e.v])if(n===z.node){(e.stop||(e.stop={}))[n]=Math.max(e.stop[n]||0,z.far);}
+      }
+      return markCache={zebras,arrows,labels,dashes,missing,crossings:crossings.length};
+    }
+    // Semáforos: ninguno sobre el asfalto ni encimado a otro.
+    {
+      const kept=[];
+      for(const L of lights)L.heads=L.heads.filter(h=>{
+        for(let k=0;k<40;k++){const n=nearest(h.x,h.y); if(!n||n.d>n.e.half+4)break;
+          const t=(h.x-n.e.x)*n.e.dx+(h.y-n.e.y)*n.e.dy, c=Math.max(0,Math.min(n.e.len,t));
+          const ox=h.x-n.e.x-c*n.e.dx, oy=h.y-n.e.y-c*n.e.dy, m=Math.hypot(ox,oy)||1; h.x=Math.round(h.x+ox/m*2); h.y=Math.round(h.y+oy/m*2);}
+        if(kept.some(o=>Math.hypot(o.x-h.x,o.y-h.y)<12))return false; kept.push(h); return true;
+      });
+    }
     const box=p=>{const xs=p.map(a=>a[0]),ys=p.map(a=>a[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];};
     const clear=(x,y)=>{const n=nearest(x,y);return allowed(x,y)&&(!n||n.d>n.e.half+SW+2);};
     const inPark=(x,y)=>parks.some(p=>pointIn(x,y,p));
@@ -334,34 +456,16 @@
       }
       g.lineCap='butt';
       // 5. Pintura del piso: cebras, línea amarilla, flechas y el nombre de la calle sobre el asfalto.
-      const local=(e,t,fn)=>{g.save();g.translate(Math.round(e.x+e.dx*t),Math.round(e.y+e.dy*t));g.rotate(snap(Math.atan2(e.dy,e.dx)));fn();g.restore();};
-      const zebra=(e,t)=>local(e,t,()=>{g.fillStyle=P.white;for(let y=-e.half+3;y<=e.half-6;y+=6)g.fillRect(0,y,8,3);});
-      const arrow=(e,t)=>local(e,t,()=>{if(e.oneway<0)g.rotate(Math.PI);g.fillStyle='rgba(244,241,230,.6)';
-        for(let k=0;k<5;k++)g.fillRect(-k,-k,1,2*k+1);g.fillRect(-11,-1,7,3);});
+      const M=markings();
+      const local=(q,fn)=>{g.save();g.translate(Math.round(q.x),Math.round(q.y));g.rotate(snap(Math.atan2(q.uy,q.ux)));fn();g.restore();};
+      for(const q of M.dashes)local(q,()=>{g.fillStyle=P.line;g.fillRect(-4,-1,8,2);});
+      for(const z of M.zebras)local(z,()=>{g.fillStyle=P.white;const h=Math.round(z.hw);
+        for(let y=-h+Math.floor(((2*h-3)%6)/2);y<=h-3;y+=6)g.fillRect(-4,y,8,3);});
+      for(const q of M.arrows)local(q,()=>{g.fillStyle='rgba(244,241,230,.6)';
+        for(let k=0;k<5;k++)g.fillRect(5-k,-k,1,2*k+1);g.fillRect(-6,-1,7,3);});
       g.font='8px "Press Start 2P", ui-monospace, monospace';g.textAlign='center';g.textBaseline='middle';
-      const placed=[];
-      for(const e of edges){
-        const cu=cross(e.u),cv=cross(e.v);
-        if(cu&&e.len>cu+cv+30)zebra(e,cu+3);
-        if(cv&&e.len>cu+cv+30)zebra(e,e.len-cv-11);
-        const t0=cu?cu+13:6, t1=e.len-(cv?cv+13:6), room=t1-t0-(e.oneway?20:8);
-        let text=e.name&&labelsFor(e.name).find(s=>g.measureText(s).width<=room);
-        // Avenidas de doble calzada: el nombre va en una sola mano, no repetido al lado.
-        const lx=e.x+e.dx*e.len/2, ly=e.y+e.dy*e.len/2;
-        if(text&&placed.some(q=>q.name===e.name&&Math.hypot(q.x-lx,q.y-ly)<90))text=null;
-        if(text)placed.push({name:e.name,x:lx,y:ly});
-        const tw=text?g.measureText(text).width:0;
-        // Con mano única, la flecha va al final del tramo y el nombre se corre para dejarle lugar.
-        const mid=(t0+t1)/2-(e.oneway||0)*(text?8:0);
-        if(!e.oneway&&t1-t0>20){g.fillStyle=P.line;
-          for(let t=t0;t+8<=t1;t+=16)if(!text||Math.abs(t+4-mid)>tw/2+8)local(e,t,()=>g.fillRect(0,-1,8,2));}
-        if(e.oneway){
-          if(text)arrow(e,e.oneway>0?t1-2:t0+2);
-          else if(e.len>55)arrow(e,e.len/2+(e.oneway>0?5:-5));
-        }
-        if(text)local(e,mid,()=>{let a=snap(Math.atan2(e.dy,e.dx));const flip=a>Math.PI/2+.01||a<-Math.PI/2+.01;
-          if(flip)g.rotate(Math.PI);g.fillStyle='rgba(0,0,0,.25)';g.fillText(text,1,2);g.fillStyle='rgba(236,234,226,.78)';g.fillText(text,0,1);});
-      }
+      for(const q of M.labels)local(q,()=>{const a=snap(Math.atan2(q.uy,q.ux));if(a>Math.PI/2+.01||a<-Math.PI/2+.01)g.rotate(Math.PI);
+        g.fillStyle='rgba(0,0,0,.25)';g.fillText(q.text,1,2);g.fillStyle='rgba(236,234,226,.78)';g.fillText(q.text,0,1);});
       // Nombre de las plazas
       for(const [i,p] of parks.entries()){const name=data.parkNames?.[i];if(!name||marks.some(m=>m.plaza===name&&m.img))continue;
         const [ax,ay,bx,by]=box(p),w=g.measureText(name.toUpperCase()).width;
@@ -394,7 +498,7 @@
       const mid=lane(c.d,c.s,1,0);
       c.x=mid.x+(p.x-mid.x)*endpoint;c.y=mid.y+(p.y-mid.y)*endpoint;c.a=p.a;
     }
-    return {width,height,edges,dirs,nodes,parks,routes,spawn,surface,nearest,street,suggestedAngle,paint,curb,trafficAt,advance,landmarkSpot,peatonal,place,lights,lightAt,lightState,axisOf};
+    return {width,height,edges,dirs,nodes,parks,routes,spawn,surface,nearest,street,suggestedAngle,paint,curb,trafficAt,advance,landmarkSpot,peatonal,place,lights,lightAt,lightState,axisOf,markings,touches};
   }
   const api={create};
   if(typeof module==='object'&&module.exports)module.exports=api;

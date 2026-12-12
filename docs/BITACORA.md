@@ -165,7 +165,7 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
   - salida en la raíz.
 
   Cada push a `main` se publica solo.
-- **Archivos guardados en el teléfono:** si cambia un archivo que el teléfono guarda, hay que subir la versión de `CACHE` en `sw.js` (va por `v9`). Si no, los teléfonos siguen con la copia vieja.
+- **Archivos guardados en el teléfono:** si cambia un archivo que el teléfono guarda, hay que subir la versión de `CACHE` en `sw.js` (va por `v10`). Si no, los teléfonos siguen con la copia vieja.
 - **Imágenes nuevas:** las hace Gemini con un pedido exacto: vista cenital, pixel art, PNG con fondo transparente y la paleta del juego. Se guardan en `maps/` y se agregan a `PATHS` en `sw.js` y a `FILES` en `tools/package_pages.py`.
 - **Ayudas de prueba:** en localhost, con `?test`, están `cityCruiseDebug` (auto, tráfico, `LOTS`, `ZONES`, `ev`, `evStart`, `setHour`), `cityCruiseTest()` y `cityCruiseBoard`.
 - **Antes de dibujar algo nuevo en el plano** (manzanas, edificios, imágenes), por lo que pasó en los celulares:
@@ -174,3 +174,30 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
   - lo que cambia o aparece durante el juego (como las playas de nafta y comida) se dibuja en pantalla en cada cuadro, no sobre el plano;
   - probar en el teléfono: en la PC estos errores no aparecen.
 - **Pendiente:** llenar las manzanas grises grandes y darle al centro un aspecto más de ciudad densa.
+
+## 2026-12-12 · Cruces peatonales y flechas (publicado)
+
+**Pedido:** que no falte ni se encime ninguna senda, y que las flechas no choquen con ellas.
+
+**Causa:** las sendas se calculaban tramo por tramo de OSM. En tramos cortos faltaban, y en las avenidas de doble mano se dibujaban dos corridas entre sí.
+
+**Cómo se hizo** (`maps/vector-city.js`, función `markings()`):
+- una senda por cada boca de cada cruce, siguiendo la calle por los nodos intermedios;
+- los nodos muy juntos cuentan como un solo cruce, y las calzadas pegadas comparten senda;
+- flechas, nombres y línea amarilla solo donde hay lugar libre;
+- semáforos corridos a la vereda y sin encimarse;
+- el tráfico frena antes de la senda (`index.html`);
+- `sw.js`: caché `v10`.
+
+**Verificado:** `node --test tests/vector.test.js`, 4 de 4. Quedan 16 puntas sin salida del borde sin senda. Link de prueba actualizado (versión 1797101768-c925).
+
+**Aprobado:** Edu lo probó el 12/12/2026 y pidió subirlo a `main`.
+
+**Próximas etapas** (orden a confirmar con Edu):
+1. Llenar las manzanas grises grandes y densificar el centro, empezando por una manzana piloto.
+2. Definir el estilo gráfico con esa manzana y generar los primeros edificios con Gemini.
+3. Sitios nuevos: hospitales, iglesias, teatros y estaciones de servicio.
+4. Herramienta de diagnóstico visual (superposiciones, objetos sobre la calle, manzanas incompletas, escala).
+5. Biblioteca `Prometheus-Urban-Assets`.
+
+**Prompt de continuidad:** «Leé `docs/BITACORA.md` del repo `city-cruise-84-tucuman`. Seguimos con la etapa 1: proponé la manzana piloto. Probar en el link de prueba antes de subir».

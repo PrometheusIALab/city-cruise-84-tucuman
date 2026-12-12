@@ -48,3 +48,16 @@ test('si está incluido el recorte OSM, arranca y mantiene una red conectada',{s
   }
   console.log(JSON.stringify({stats:d.stats,usableDirections:m.routes.length,width:m.width,height:m.height,spawn:m.street(m.spawn.x,m.spawn.y)}));
 });
+
+test('plano de Tucumán: sendas sin encimarse, ni flechas o nombres encima',()=>{
+  const sandbox={window:{}}; vm.runInNewContext(fs.readFileSync(__dirname+'/../maps/tucuman-data.js','utf8'),sandbox);
+  const m=create(sandbox.window.TUCUMAN_MAP), M=m.markings();
+  const choques=(a,b)=>a.reduce((n,x,i)=>n+b.filter((y,j)=>(a!==b||j>i)&&m.touches(x,y,0)).length,0);
+  assert.equal(choques(M.zebras,M.zebras),0);
+  assert.equal(choques(M.arrows,M.zebras),0);
+  assert.equal(choques(M.arrows,M.arrows),0);
+  assert.equal(choques(M.labels,M.zebras),0);
+  assert.equal(choques(M.arrows,M.labels),0);
+  // Solo pueden quedar sin senda las puntas sin salida del borde.
+  assert.deepEqual(M.missing.filter(x=>!x.deadEnd),[]);
+});

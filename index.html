@@ -1268,7 +1268,8 @@ function updateTraffic(dt){
       const ahead=(o)=>{if(o.off)return false;const dx=o.x-c.x,dy=o.y-c.y,z=dx*fx+dy*fy;return z>1&&z<27+(c.long||0)+(o.long||0)&&Math.abs(dx*fy-dy*fx)<8;};
       // Semáforo al final de la cuadra: frena antes de la cebra si no está en verde; si ya la pisó, sigue.
       const L=city.lightAt.get(c.d.v), rem=c.d.e.len-c.s;
-      const red=L&&rem<L.stop+24&&rem>L.stop+12&&city.lightState(L,city.axisOf(c.d.e),clock)!=='G';
+      const z=c.d.e.stop?.[c.d.v]??L?.stop+11;
+      const red=L&&rem<z+13&&rem>z+1&&city.lightState(L,city.axisOf(c.d.e),clock)!=='G';
       if(!red&&!ahead(car)&&!traffic.some(o=>o!==c&&ahead(o)))city.advance(c,dt,undefined,closed?e=>closed.set.has(e):undefined);
     }
     return;
