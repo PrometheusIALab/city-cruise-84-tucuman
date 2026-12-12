@@ -233,3 +233,18 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 **Próxima sesión:** el aspecto de las manzanas vistas desde arriba (etapas 1 y 2: manzana piloto y estilo gráfico).
 
 **Prompt de continuidad:** «Leé `docs/BITACORA.md` del repo `city-cruise-84-tucuman`. Vamos a trabajar el aspecto de las cuadras vistas desde arriba. Proponé una manzana piloto y el estilo antes de programar, probá en el link de prueba y subí a `main` solo con mi OK».
+
+## 2026-12-12 · Manzanas de ciudad en todo el plano (en prueba, sin subir a `main`)
+
+**Pedido:** que las cuadras parezcan de ciudad. Se probaron cuatro estilos en la manzana piloto (San Martín, Laprida, 24 de Setiembre y Virgen de la Merced). Edu eligió A como base con torres de B en algunas manzanas, con variaciones, y pidió dejar código y método registrados para otros proyectos.
+
+**Cómo se hizo:**
+- `maps/manzanas.js` (generador) y `docs/MANZANAS.md` (método y uso).
+- `maps/vector-city.js`: `paint` reemplaza edificios sueltos, casas, playas y plazoletas por las manzanas nuevas; también llena las grises vacías. `markBox()` calcula dónde va cada edificio emblemático para rodearlo.
+- `index.html` carga `manzanas.js`; `sw.js` caché `v12`; `tools/package_pages.py` incluye el archivo.
+
+**Verificado:** `node --test tests/vector.test.js`, 6 de 6. Vista del plano completo en navegador. Falta probar en el teléfono (el pintado tarda más: medir).
+
+**Pendiente:** OK de Edu y subir a `main`. `tests/browser.mjs` sigue pendiente de revisar.
+
+**Prompt de continuidad:** «Leé `docs/BITACORA.md` y `docs/MANZANAS.md` del repo `city-cruise-84-tucuman`. Las manzanas nuevas están en la rama `manzanas-ciudad` y en el link de prueba. Ajustá lo que te pida y subí a `main` solo con mi OK».

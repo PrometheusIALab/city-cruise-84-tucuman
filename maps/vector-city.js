@@ -360,21 +360,23 @@
       return other?short(r.e.name)+' y '+short(other.name):short(r.e.name);
     }
     function paint(g,P,marks=[]){
-      // La imagen trae el frente abajo: se gira para que mire hacia face y se pega a ese lado de su lugar.
-      // Devuelve la prueba "está junto al edificio" para no tapar el patio con otros edificios.
-      function drawMark(mark,b){
+      function markBox(mark){
         const im=mark.img, f=mark.face||[-mark.dir[0],-mark.dir[1]], turned=Math.abs(f[0])>.5;
           const {x,y,w,h}=mark.spot, IW=turned?im.height:im.width, IH=turned?im.width:im.height;
           const k=Math.min(w/IW,h/IH,1,124/Math.max(IW,IH)), iw=Math.round(IW*k), ih=Math.round(IH*k);
           // Pegado al lado que mira; a lo largo, centrado frente a la plaza si la hay (sin salirse de la manzana).
           const along=(a0,len,size,anchor)=>anchor==null?a0+((len-size)>>1):Math.round(Math.max(a0,Math.min(a0+len-size,anchor-size/2)));
           const px=f[0]>.5?x+w-iw:f[0]<-.5?x:along(x,w,iw,mark.spot.ax), py=f[1]>.5?y+h-ih:f[1]<-.5?y:along(y,h,ih,mark.spot.ay);
+        return {im,f,k,px,py,iw,ih};
+      }
+      // La imagen trae el frente abajo: se gira para que mire hacia face y se pega a ese lado de su lugar.
+      function drawMark(mark,b){
+          const {im,f,k,px,py,iw,ih}=markBox(mark), {x,y}=mark.spot;
           mark.rect=[px,py,iw,ih];
-          const fx=px-6,fy=py-6,fw=iw+12,fh=ih+12, nearMark=(a,c)=>a>=fx&&a<=fx+fw&&c>=fy&&c<=fy+fh;
+          const fx=px-6,fy=py-6,fw=iw+12,fh=ih+12;
           g.save();g.beginPath();g.rect(fx,fy,fw,fh);g.clip();checker(b,P.plaza,P.plaza2);g.restore();
           // Se achica y gira en un lienzo chico y se pega sin escalar: en celulares, escalar sobre el plano grande lo corrompía.
           g.drawImage(small(iw,ih,x=>{x.translate(iw/2,ih/2);x.rotate(Math.atan2(f[1],f[0])-Math.PI/2);x.drawImage(im,-im.width*k/2,-im.height*k/2,im.width*k,im.height*k);}),px,py);
-        return nearMark;
       }
       const small=(w,h,draw)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);
         const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';draw(x);return c;};
@@ -389,30 +391,6 @@
       const poly=p=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();};
       const fits=(x,y,w,h,inside)=>[[x,y],[x+w,y],[x,y+h],[x+w,y+h],[x+w/2,y],[x+w/2,y+h],[x,y+h/2],[x+w,y+h/2],[x+w/2,y+h/2]]
         .every(([a,b])=>clear(a,b)&&inside(a,b));
-      // Recorre el interior de la manzana en celdas parejas, como las cuadras clásicas.
-      function cells(p,size,fn){
-        for(const [ax,ay,bx,by] of splitBox(box(p))){
-          const q=15+SW+3, w=bx-ax-2*q, h=by-ay-2*q;
-          if(w<20||h<20)continue;
-          const nx=Math.max(1,Math.round(w/size)), ny=Math.max(1,Math.round(h/size)), cw=w/nx, ch=h/ny;
-          for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)fn(Math.round(ax+q+i*cw),Math.round(ay+q+j*ch),Math.floor(cw),Math.floor(ch));
-        }
-      }
-      function building(x,y,w,h){
-        const hgt=ri(3,7); rect(x+hgt,y+hgt,w,h,P.shadow);
-        const c=pick(ROOFS);
-        rect(x,y,w,h,shade(c,.6)); rect(x+1,y+1,w-2,h-2,c);
-        rect(x+1,y+1,w-2,1,shade(c,1.25)); rect(x+1,y+1,1,h-2,shade(c,1.12));
-        if(w>14&&h>12)for(let n=ri(1,3);n>0;n--){const dx=x+3+ri(0,Math.max(0,w-12)),dy=y+3+ri(0,Math.max(0,h-10));
-          rect(dx+1,dy+1,6,4,'rgba(0,0,0,.3)'); rect(dx,dy,6,4,'#d8d8d8'); rect(dx+1,dy+1,4,1,'#a9a9a9');}
-      }
-      function house(x,y,hw,hh){
-        g.fillStyle=P.shadow; g.fillRect(x+3,y+3,hw,hh);
-        const c=pick(ROOFS), half=hw>>1;
-        rect(x,y,half,hh,c); rect(x+half,y,hw-half,hh,shade(c,.72)); rect(x+half,y,1,hh,shade(c,1.25));
-        rect(x,y,hw,1,shade(c,.5)); rect(x,y+hh-1,hw,1,shade(c,.5));
-        if(rnd()<.5)rect(x+3,y+3,3,4,'#7a4a3a');
-      }
       function checker(p,a,b){poly(p);g.fillStyle=a;g.fill();const [ax,ay,bx,by]=box(p);g.fillStyle=b;
         for(let y=Math.floor(ay/8)*8;y<by;y+=8)for(let x=Math.floor(ax/8)*8;x<bx;x+=8)if(((x+y)>>3)&1)g.fillRect(x,y,8,8);}
       function grass(p,n){poly(p);g.fillStyle=P.grass;g.fill();const [ax,ay,bx,by]=box(p),w=bx-ax|0,h=by-ay|0;
@@ -422,43 +400,19 @@
       rect(0,0,width,height,'#2b2e3a');
       g.save(); if(mask){poly(mask);g.clip();}
       rect(0,0,width,height,P.yard);
-      // 2. Manzanas: edificios, casas, playas de estacionamiento y plazoletas.
-      const busy=[
-        ...marks.filter(m=>m.spot?.block===-1).map(({spot:p})=>[p.x-8,p.y-8,p.x+p.w+8,p.y+p.h+8])];
-      const isBusy=(x,y)=>busy.some(q=>x>=q[0]&&x<=q[2]&&y>=q[1]&&y<=q[3]);
-      for(const [bi,b] of blocks.entries()){
-        const inside=(x,y)=>pointIn(x,y,b)&&!inPark(x,y)&&!isBusy(x,y);
-        const r=rnd(), t=r<.58?'edif':r<.82?'casas':r<.88?'estac':'plaza', mark=marks.find(m=>m.spot?.block===bi);
-        g.save(); poly(b); g.clip();
-        if(mark){
-          const nearMark=drawMark(mark,b);
-          cells(b,ri(46,60),(cx,cy,cw,ch)=>{const m=ri(3,7),W=cw-2*m-2,H=ch-2*m-2;
-            if(W>10&&H>10&&fits(cx+m,cy+m,W,H,(a,c)=>inside(a,c)&&!nearMark(a,c)))building(cx+m,cy+m,W,H);});
-        } else if(t==='edif'){
-          if(rnd()<.2) cells(b,140,(x,y,w,h)=>{const m=ri(4,8);if(fits(x+m,y+m,w-2*m,h-2*m,inside))building(x+m,y+m,w-2*m,h-2*m);});
-          else cells(b,ri(46,60),(x,y,w,h)=>{const m=ri(3,7),W=w-2*m-2,H=h-2*m-2;if(W>10&&H>10&&fits(x+m,y+m,W,H,inside))building(x+m,y+m,W,H);});
-        } else if(t==='casas'){
-          grass(b,70);
-          cells(b,46,(x,y,w,h)=>{const hw=Math.min(w-8,ri(22,30)),hh=Math.min(h-14,ri(18,24)),hx=x+((w-hw)>>1),hy=y+4;
-            if(hw>10&&hh>8&&fits(hx,hy,hw,hh,inside)){rect(hx+(hw>>1)-2,hy+hh,4,y+h-hy-hh,P.path);house(hx,hy,hw,hh);
-              if(rnd()<.5&&fits(x+3,y+h-11,8,8,inside))tree(x+7,y+h-7,4);}});
-        } else if(t==='estac'){
-          poly(b);g.fillStyle=P.lot;g.fill();
-          cells(b,32,(x,y,w,h)=>{if(!fits(x,y,w,h,inside))return;
-            for(let k=0;k+10<=w;k+=16){rect(x+k,y+2,1,22,P.white);if(rnd()<.55){const c=pick(['#2f6fd0','#e9e9e9','#3a3a3a','#4ea84a','#8f5bc4','#e07b2f']);
-              rect(x+k+3,y+5,10,16,shade(c,.55));rect(x+k+4,y+6,8,14,c);rect(x+k+4,y+9,8,2,'#a8dcf2');}}});
-        } else {
-          checker(b,P.plaza,P.plaza2);
-          cells(b,40,(x,y,w,h)=>{if(rnd()<.6&&fits(x+w/2-7,y+h/2-7,14,14,inside))tree(x+(w>>1),y+(h>>1),6);});
-        }
-        g.restore();
+      // 2. Manzanas de ciudad (maps/manzanas.js) en todo rectángulo libre de calles, veredas, plazas,
+      // peatonales y edificios emblemáticos.
+      const ocupado=marks.filter(m=>m.spot&&m.img&&!m.plaza).map(m=>{const b=markBox(m);return [b.px-6,b.py-6,b.px+b.iw+6,b.py+b.ih+6];});
+      const libre=(x,y)=>allowed(x,y)&&surface(x,y)===3&&!inPark(x,y)&&!onWalk(x,y,1)&&!ocupado.some(q=>x>=q[0]&&x<=q[2]&&y>=q[1]&&y<=q[3]);
+      const centro=plaza[data.parkNames?.indexOf('Plaza Independencia')];
+      for(const r of root.Manzanas.rects(libre,width,height)){
+        const cerca=centro?Math.max(0,1-Math.hypot(r.x+r.w/2-centro[0],r.y+r.h/2-centro[1])/900):0;
+        g.save();g.translate(r.x,r.y);g.beginPath();g.rect(0,0,r.w,r.h);g.clip();
+        root.Manzanas.draw(g,r.w,r.h,root.Manzanas.plan(r,cerca));g.restore();
       }
-      // Zonas que el plano no cerró como manzana (cuadras muy grandes o con pasajes): edificios.
-      const bb=blocks.map(box), inBlock=(x,y)=>bb.some((q,i)=>x>=q[0]&&x<=q[2]&&y>=q[1]&&y<=q[3]&&pointIn(x,y,blocks[i]));
-      const loose=(x,y)=>!inBlock(x,y)&&!inPark(x,y);
-      for(let y=pad;y<height-pad;y+=52)for(let x=pad;x<width-pad;x+=52){
-        const m=ri(3,7),W=46-2*m,H=46-2*m; if(fits(x+m,y+m,W,H,loose))building(x+m,y+m,W,H);
-      }
+      // Explanada y edificio emblemático de cada manzana
+      for(const [bi,b] of blocks.entries()){const mark=marks.find(m=>m.spot?.block===bi);if(!mark)continue;
+        g.save();poly(b);g.clip();drawMark(mark,b);g.restore();}
       // 3. Plazas reales de OpenStreetMap.
       for(const [i,p] of parks.entries()){
         const [qa,qb,qc,qd]=box(p);

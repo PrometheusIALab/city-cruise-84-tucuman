@@ -83,3 +83,26 @@ test('peatonales: cuadras completas, nada encima y máximo 2 flechas y 2 nombres
     if(c.long&&c.arrows.length===2)assert(c.arrows[1]>c.len*.64,c.name);
   }
 });
+
+test('manzanas de ciudad: en todo el plano, fuera de calles, veredas y pintura; variadas y sin dibujar afuera',()=>{
+  const {rects,plan,draw}=require('../maps/manzanas.js');
+  const m=create(require('../maps/tucuman.json'));
+  const libre=(x,y)=>m.surface(x,y)===3;
+  const R=rects(libre,m.width,m.height);
+  assert(R.length>200);
+  const M=m.markings(), pintura=[...M.zebras,...M.arrows,...M.labels,...M.dashes];
+  for(const r of R){
+    for(let y=r.y;y<=r.y+r.h;y+=3)for(let x=r.x;x<=r.x+r.w;x+=3)assert(libre(x,y));
+    assert(!pintura.some(q=>q.x>=r.x&&q.x<r.x+r.w&&q.y>=r.y&&q.y<r.y+r.h));
+    let n=0;
+    const g={fillStyle:'',beginPath(){},moveTo(){},lineTo(){},fill(){},
+      fillRect(x,y,w,h){n++; assert(x>=0&&y>=0&&x+w<=r.w&&y+h<=r.h);}};
+    draw(g,r.w,r.h,plan(r,.5));
+    assert(n>5);
+  }
+  const P=R.map(r=>plan(r,.5));
+  assert.equal(new Set(P.map(p=>p.disposicion)).size,3);
+  assert.equal(new Set(P.map(p=>p.paleta)).size,3);
+  assert(P.some(p=>p.torres===0)&&P.some(p=>p.torres>0));
+  assert.deepEqual(plan(R[0],.5),P[0]);
+});
