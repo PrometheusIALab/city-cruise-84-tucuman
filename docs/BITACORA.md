@@ -191,9 +191,9 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 **Verificado:** `node --test tests/vector.test.js`, 4 de 4. Quedan 16 puntas sin salida del borde sin senda. Link de prueba actualizado (versión 1797101768-c925).
 
-**Aprobado:** Edu lo probó el 12/12/2026 y pidió subirlo a `main`.
+**Aprobado:** El autor lo probó el 12/12/2026 y pidió subirlo a `main`.
 
-**Próximas etapas** (orden a confirmar con Edu):
+**Próximas etapas** (orden a confirmar con el autor):
 1. Llenar las manzanas grises grandes y densificar el centro, empezando por una manzana piloto.
 2. Definir el estilo gráfico con esa manzana y generar los primeros edificios con Gemini.
 3. Sitios nuevos: hospitales, iglesias, teatros y estaciones de servicio.
@@ -206,7 +206,7 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 **Pedido:** agregar las peatonales que faltan, sin nada encima, y como mucho 2 flechas y 2 nombres de calle por cuadra.
 
-**Cuadras verificadas** (aprobadas por Edu antes de programar):
+**Cuadras verificadas** (aprobadas por el autor antes de programar):
 - Muñecas (Gelsi): Córdoba → 24 de Setiembre, 3 cuadras. Ord. 1542/90, texto según Ord. 2911/00.
 - Mendoza (Isauro Martínez): 25 de Mayo → Junín, 3 cuadras. Ord. 2346/95.
 - Siguen con autos (semipeatonales o fuera de ordenanza): Mendoza al 800, 25 de Mayo, San Martín y Muñecas al norte de Córdoba.
@@ -219,14 +219,14 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 - El auto no entra a las peatonales (igual que Congreso).
 - `sw.js`: caché `v11`.
 
-**Ajustes tras la prueba** (pedido de Edu, 12/12/2026):
+**Ajustes tras la prueba** (pedido del autor, 12/12/2026):
 - Flechas y nombres por cuadra, de cruce vehicular a cruce vehicular (`markings()`; una peatonal que cruza no corta la cuadra de una calle). Cuadra corta: una flecha al entrar y el nombre después. Larga (más de `LONG` = 280 px): flecha y nombre al empezar, nombre y flecha al terminar. Doble mano: solo nombre.
 - Avenidas o calzadas gemelas comparten un nombre.
 - Cortes: solo se veían ferias porque marcha y procesión tenían una sola calle posible y, si estaba a la vista, pasaban a feria. Ahora se turnan (marcha, procesión, feria); si la calle del edificio está a la vista, van a otra cercana. Primero a los 30 s, duran 90 s, el siguiente a los 30 a 60 s.
 
 **Verificado:** `node --test tests/vector.test.js`, 5 de 5 (se agregó la prueba de peatonales). Vista en navegador a tamaño celular. `tests/browser.mjs` falla en la línea 89 (palanca `'N' !== '1'`) con y sin estos cambios: queda por revisar.
 
-**Aprobado:** Edu lo probó y el 12/12/2026 pidió commit y subida a `main`.
+**Aprobado:** El autor lo probó y el 12/12/2026 pidió commit y subida a `main`.
 
 **Pendiente:** revisar `tests/browser.mjs`. El link de prueba se arma aplicando el diff de `index.html` sobre su propia copia (usa la fuente de Google) y subiendo `maps/vector-city.js`.
 
@@ -236,20 +236,26 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 ## 2026-12-12 · Manzanas de ciudad en todo el plano (publicado)
 
-**Pedido:** que las cuadras parezcan de ciudad. Se probaron cuatro estilos en la manzana piloto (San Martín, Laprida, 24 de Setiembre y Virgen de la Merced). Edu eligió A como base con torres de B en algunas manzanas, con variaciones, y pidió dejar código y método registrados para otros proyectos.
+**Pedido:** que las cuadras parezcan de ciudad. Se probaron cuatro estilos en la manzana piloto (San Martín, Laprida, 24 de Setiembre y Virgen de la Merced). El autor eligió A como base con torres de B en algunas manzanas, con variaciones, y pidió dejar código y método registrados para otros proyectos.
 
 **Cómo se hizo:**
 - `maps/manzanas.js` (generador) y `docs/MANZANAS.md` (método y uso).
 - `maps/vector-city.js`: `paint` reemplaza edificios sueltos, casas, playas y plazoletas por las manzanas nuevas; también llena las grises vacías. `markBox()` calcula dónde va cada edificio emblemático para rodearlo.
 - `index.html` carga `manzanas.js`; `sw.js` caché `v12`; `tools/package_pages.py` incluye el archivo.
 
-**Verificado:** `node --test tests/vector.test.js`, 6 de 6. Vista del plano completo en navegador. Edu lo probó el 12/12/2026, lo aprobó y pidió subirlo a `main`.
+**Verificado:** `node --test tests/vector.test.js`, 6 de 6. Vista del plano completo en navegador. El autor lo probó el 12/12/2026, lo aprobó y pidió subirlo a `main`.
 
 **Pendiente:** revisar `tests/browser.mjs`.
 
-**Pedidos de Edu para la próxima sesión:**
+**Pedidos del autor para la próxima sesión:**
 1. Más autos y más colectivos, con colectivos de otros colores (hoy se ven pocos de ambos).
 2. Con el semáforo en rojo, el auto del jugador frena solo, como el tráfico, y espera el verde.
-3. Empezar a sumar puntos clave: Hospital del Niño Jesús, Hospital Padilla y Centro de Salud. Antes de dibujar, verificar la ubicación con fuentes oficiales, ver si caen dentro del plano y confirmarla con Edu.
+3. Empezar a sumar puntos clave: Hospital del Niño Jesús, Hospital Padilla y Centro de Salud. Antes de dibujar, verificar la ubicación con fuentes oficiales, ver si caen dentro del plano y confirmarla con el autor.
 
 **Prompt de continuidad:** «Leé `docs/BITACORA.md` y `docs/MANZANAS.md` del repo `city-cruise-84-tucuman`. Sigamos con los pedidos anotados: más autos y colectivos de otros colores, que mi auto frene solo en rojo, y los hospitales y el Centro de Salud (confirmame las ubicaciones antes de programar). Corré `node --test tests/vector.test.js`, pasame el link de prueba y subí a `main` solo con mi OK».
+
+## 12/12/2026 · Privacidad de la bitácora
+
+**Qué se hizo:** se reemplazó el apodo del autor por "el autor" en esta bitácora, porque el repositorio es público. Surgió de la auditoría de repositorios de PrometheusIALab del 12/12/2026. No cambió el juego.
+
+**Pendiente:** `docs/MANZANAS.md` todavía nombra al autor en la línea 16.
