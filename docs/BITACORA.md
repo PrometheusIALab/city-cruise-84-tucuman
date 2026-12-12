@@ -234,7 +234,7 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 **Prompt de continuidad:** «Leé `docs/BITACORA.md` del repo `city-cruise-84-tucuman`. Vamos a trabajar el aspecto de las cuadras vistas desde arriba. Proponé una manzana piloto y el estilo antes de programar, probá en el link de prueba y subí a `main` solo con mi OK».
 
-## 2026-12-12 · Manzanas de ciudad en todo el plano (en prueba, sin subir a `main`)
+## 2026-12-12 · Manzanas de ciudad en todo el plano (publicado)
 
 **Pedido:** que las cuadras parezcan de ciudad. Se probaron cuatro estilos en la manzana piloto (San Martín, Laprida, 24 de Setiembre y Virgen de la Merced). Edu eligió A como base con torres de B en algunas manzanas, con variaciones, y pidió dejar código y método registrados para otros proyectos.
 
@@ -243,8 +243,13 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 - `maps/vector-city.js`: `paint` reemplaza edificios sueltos, casas, playas y plazoletas por las manzanas nuevas; también llena las grises vacías. `markBox()` calcula dónde va cada edificio emblemático para rodearlo.
 - `index.html` carga `manzanas.js`; `sw.js` caché `v12`; `tools/package_pages.py` incluye el archivo.
 
-**Verificado:** `node --test tests/vector.test.js`, 6 de 6. Vista del plano completo en navegador. Falta probar en el teléfono (el pintado tarda más: medir).
+**Verificado:** `node --test tests/vector.test.js`, 6 de 6. Vista del plano completo en navegador. Edu lo probó el 12/12/2026, lo aprobó y pidió subirlo a `main`.
 
-**Pendiente:** OK de Edu y subir a `main`. `tests/browser.mjs` sigue pendiente de revisar.
+**Pendiente:** revisar `tests/browser.mjs`.
 
-**Prompt de continuidad:** «Leé `docs/BITACORA.md` y `docs/MANZANAS.md` del repo `city-cruise-84-tucuman`. Las manzanas nuevas están en la rama `manzanas-ciudad` y en el link de prueba. Ajustá lo que te pida y subí a `main` solo con mi OK».
+**Pedidos de Edu para la próxima sesión:**
+1. Más autos y más colectivos, con colectivos de otros colores (hoy se ven pocos de ambos).
+2. Con el semáforo en rojo, el auto del jugador frena solo, como el tráfico, y espera el verde.
+3. Empezar a sumar puntos clave: Hospital del Niño Jesús, Hospital Padilla y Centro de Salud. Antes de dibujar, verificar la ubicación con fuentes oficiales, ver si caen dentro del plano y confirmarla con Edu.
+
+**Prompt de continuidad:** «Leé `docs/BITACORA.md` y `docs/MANZANAS.md` del repo `city-cruise-84-tucuman`. Sigamos con los pedidos anotados: más autos y colectivos de otros colores, que mi auto frene solo en rojo, y los hospitales y el Centro de Salud (confirmame las ubicaciones antes de programar). Corré `node --test tests/vector.test.js`, pasame el link de prueba y subí a `main` solo con mi OK».
