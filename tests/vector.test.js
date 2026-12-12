@@ -61,3 +61,25 @@ test('plano de Tucumán: sendas sin encimarse, ni flechas o nombres encima',()=>
   // Solo pueden quedar sin senda las puntas sin salida del borde.
   assert.deepEqual(M.missing.filter(x=>!x.deadEnd),[]);
 });
+
+test('peatonales: cuadras completas, nada encima y máximo 2 flechas y 2 nombres por cuadra',()=>{
+  const sandbox={window:{}}; vm.runInNewContext(fs.readFileSync(__dirname+'/../maps/tucuman-data.js','utf8'),sandbox);
+  const m=create(sandbox.window.TUCUMAN_MAP);
+  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
+  const defs=vm.runInNewContext(html.match(/const PEATONALES_DEF = (\[[\s\S]*?\n\]);/)[1]);
+  const walks=defs.map(o=>m.peatonal({...o,at:[...o.at],end:o.end&&[...o.end]}));
+  assert.equal(walks.filter(Boolean).length,3);
+  const M=m.markings();
+  const paving=walks.map(w=>{const dx=w.x1-w.x0,dy=w.y1-w.y0,L=Math.hypot(dx,dy);
+    return {x:(w.x0+w.x1)/2,y:(w.y0+w.y1)/2,ux:dx/L,uy:dy/L,hl:L/2,hw:w.half};});
+  for(const q of [...M.arrows,...M.labels,...M.dashes])assert(!paving.some(p=>m.touches(p,q,0)));
+  // Por cuadra: corta = 1 flecha al entrar y el nombre después; larga = como mucho 2 y 2.
+  for(const c of M.cuadras){
+    assert(c.arrows.length<=(c.long?2:1),c.name); assert(c.labels.length<=(c.long?2:1),c.name);
+    if(c.oneway&&c.arrows.length){
+      assert(c.arrows[0]<c.len*.46,'flecha al final: '+c.name);
+      for(const t of c.labels)assert(t>c.arrows[0],c.name);
+    }
+    if(c.long&&c.arrows.length===2)assert(c.arrows[1]>c.len*.64,c.name);
+  }
+});

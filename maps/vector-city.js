@@ -15,6 +15,7 @@
     return inside;
   };
   const SW = 10; // ancho de vereda, como en la ciudad clásica
+  const LONG = 280; // más largo que esto (px) es una cuadra larga; la común mide unos 190
   // Ángulo dominante de la cuadrícula (0..90°), para enderezar el damero como en la ciudad clásica.
   function gridAngle(data){
     const bins=new Float64Array(90), seg=[];
@@ -41,6 +42,12 @@
     const blocks=(data.blocks||[]).map(face=>face.map(id=>nodes[id]));
     const allowed=(x,y)=>x>=0&&y>=0&&x<width&&y<height&&(!mask || pointIn(x,y,mask));
     const edges=[], dirs=[], adj=nodes.map(()=>[]), tiles=new Map();
+    const walks=[];   // peatonales registradas: {x0,y0,x1,y1,half,label}
+    const isVert=w=>Math.abs(w.y1-w.y0)>Math.abs(w.x1-w.x0);
+    // Coordenada transversal de la peatonal a la altura t de su eje largo (pueden venir apenas inclinadas).
+    const walkAt=(w,t)=>isVert(w)?w.x0+(w.x1-w.x0)*(t-w.y0)/(w.y1-w.y0):w.y0+(w.y1-w.y0)*(t-w.x0)/(w.x1-w.x0);
+    const onWalk=(x,y,m=0)=>walks.some(w=>{const v=isVert(w),t=v?y:x,a=v?w.y0:w.x0,b=v?w.y1:w.x1;
+      return t>=Math.min(a,b)-m&&t<=Math.max(a,b)+m&&Math.abs((v?x:y)-walkAt(w,t))<=w.half+m;});
     const key=(x,y)=>y*1000+x;
     function insert(grid,x0,y0,x1,y1,item) {
       for(let y=Math.floor(y0/CELL);y<=Math.floor(y1/CELL);y++) for(let x=Math.floor(x0/CELL);x<=Math.floor(x1/CELL);x++){
@@ -228,29 +235,50 @@
       }
       // Flechas y nombres: solo donde no pisan sendas, cruces ni otra pintura.
       const arrows=[], labels=[], dashes=[];
-      const free=(q,own,list,m)=>!zebras.some(z=>touches(z,q,m))&&!onCross(q,own)&&!list.some(o=>touches(o,q,3));
+      const onPaving=q=>walks.some(w=>touches(piece((w.x0+w.x1)/2,(w.y0+w.y1)/2,(w.x1-w.x0)/Math.hypot(w.x1-w.x0,w.y1-w.y0),(w.y1-w.y0)/Math.hypot(w.x1-w.x0,w.y1-w.y0),Math.hypot(w.x1-w.x0,w.y1-w.y0)/2,w.half),q,3));
+      const free=(q,own,list,m)=>!onPaving(q)&&!zebras.some(z=>touches(z,q,m))&&!onCross(q,own)&&!list.some(o=>touches(o,q,3));
       const order=t0=>t1=>pref=>{const out=[];for(let k=0;k<=t1-t0;k++)for(const t of k?[pref-k,pref+k]:[pref])if(t>=t0&&t<=t1)out.push(t);return out;};
       const solo=e=>new Set([e,...incid[e.u].concat(incid[e.v]).filter(f=>Math.abs(f.dx*e.dx+f.dy*e.dy)>.87)]);
+      // Flechas y nombres por cuadra (de cruce a cruce), en el sentido de marcha:
+      //   cuadra corta: una flecha al entrar y el nombre después;
+      //   cuadra larga: flecha y nombre al empezar, nombre y flecha al terminar.
+      // En doble mano no hay flechas: un nombre (dos si es larga).
+      const cuadras=[], hechas=new Set(), eid=new Map(edges.map((e,i)=>[e,i]));
+      for(const c of arms){
+        const first=c.segs[0].e, name=first.name, k=[...c.own].map(e=>eid.get(e)).sort((a,b)=>a-b).join();
+        if(hechas.has(k))continue; hechas.add(k);
+        const L=c.len, dir=c.segs[0].from===first.u?first.oneway:-first.oneway, long=L>LONG;
+        if(L<30)continue;
+        const own=new Set([...c.own].flatMap(e=>[...solo(e)]));
+        // s se mide desde donde el auto entra a la cuadra.
+        const spot=(s,hl,hw)=>{const p=at(c,dir<0?L-s:s), f=dir<0?-1:1;
+          const q=piece(p.x,p.y,p.ux*f,p.uy*f,hl,hw); q.e=p.e; return q;};
+        const info={name,len:L,long,oneway:dir,arrows:[],labels:[]}; cuadras.push(info);
+        const arrow=(from,to)=>{ if(!dir||L<=55)return null; const step=from<to?1:-1;
+          for(let s=from;(to-s)*step>=0;s+=step){const q=spot(s,6,5);
+            if(free(q,own,[...labels,...arrows],4)){arrows.push(q);info.arrows.push(s);return s;}}
+          return null; };
+        const label=(pref,lo,hi)=>{ if(!name)return;
+          for(const text of labelsFor(name)){
+            const w=text.length*8, a=lo+w/2, b=hi-w/2; if(b<a)continue;
+            const t=order(a)(b)(Math.round(Math.max(a,Math.min(b,pref(w))))).find(t=>free(spot(t,w/2,5),own,[...labels,...arrows],2));
+            if(t===undefined)continue;
+            const q=spot(t,w/2,5); Object.assign(q,{text,name,t});
+            // Las dos calzadas de una avenida comparten el nombre.
+            if(!labels.some(o=>o.name===name&&!c.own.has(o.e)&&Math.hypot(o.x-q.x,o.y-q.y)<90)){labels.push(q);info.labels.push(t);}
+            return; } };
+        const a0=arrow(6,L*(long?.35:.45)), after=a0===null?6:a0+12;
+        if(!long){ label(w=>Math.max(L/2,after+w/2),after,L-6); continue; }
+        if(dir){ label(w=>after+w/2,after,L/2);
+          const a1=arrow(Math.round(L-6),Math.round(L*.65)), before=a1===null?L-6:a1-12;
+          label(w=>before-w/2,L/2,before); }
+        else { label(()=>L*.2,6,L/2); label(()=>L*.8,L/2,L-6); }
+      }
+      // Línea amarilla de las calles de doble mano.
       for(const e of edges){
+        if(e.oneway)continue;
         const own=solo(e), cu=cross(e.u), cv=cross(e.v), t0=cu?cu+13:6, t1=e.len-(cv?cv+13:6);
-        const room=t1-t0-(e.oneway?20:8);
-        const lx=e.x+e.dx*e.len/2, ly=e.y+e.dy*e.len/2;
-        let label=null;
-        if(e.name&&!labels.some(q=>q.name===e.name&&Math.hypot(q.x-lx,q.y-ly)<90))
-          for(const text of labelsFor(e.name)){
-            const w=text.length*8; if(w>room)continue;               // Press Start 2P de 8 px: 8 px por letra
-            const t=order(t0+w/2)(t1-w/2)((t0+t1)/2-(e.oneway||0)*8).find(t=>
-              free(piece(e.x+e.dx*t,e.y+e.dy*t,e.dx,e.dy,w/2,5),own,labels,2));
-            if(t!==undefined){label=piece(e.x+e.dx*t,e.y+e.dy*t,e.dx,e.dy,w/2,5);Object.assign(label,{text,name:e.name,e,t});labels.push(label);break;}
-          }
-        if(e.oneway&&(label||e.len>55)){
-          const s=e.oneway>0?1:-1, pref=label?(s>0?e.len-(cv?cv+20:12):(cu?cu+20:12)):e.len/2;
-          for(const t of order(8)(e.len-8)(Math.round(pref))){
-            const q=piece(e.x+e.dx*t,e.y+e.dy*t,e.dx*s,e.dy*s,6,5);
-            if(free(q,own,[...labels,...arrows],4)&&!arrows.some(o=>Math.hypot(o.x-q.x,o.y-q.y)<40)){q.e=e;arrows.push(q);break;}
-          }
-        }
-        if(!e.oneway&&t1-t0>20)for(let t=t0;t+8<=t1;t+=16){
+        if(t1-t0>20)for(let t=t0;t+8<=t1;t+=16){
           const q=piece(e.x+e.dx*(t+4),e.y+e.dy*(t+4),e.dx,e.dy,4,1);
           if(free(q,own,labels,3))dashes.push(q);
         }
@@ -259,7 +287,7 @@
       for(const z of zebras)for(const e of z.edges){
         for(const n of [e.u,e.v])if(n===z.node){(e.stop||(e.stop={}))[n]=Math.max(e.stop[n]||0,z.far);}
       }
-      return markCache={zebras,arrows,labels,dashes,missing,crossings:crossings.length};
+      return markCache={zebras,arrows,labels,dashes,missing,crossings:crossings.length,cuadras};
     }
     // Semáforos: ninguno sobre el asfalto ni encimado a otro.
     {
@@ -272,7 +300,20 @@
       });
     }
     const box=p=>{const xs=p.map(a=>a[0]),ys=p.map(a=>a[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];};
-    const clear=(x,y)=>{const n=nearest(x,y);return allowed(x,y)&&(!n||n.d>n.e.half+SW+2);};
+    const clear=(x,y)=>{const n=nearest(x,y);return allowed(x,y)&&!onWalk(x,y,SW)&&(!n||n.d>n.e.half+SW+2);};
+    function splitBox(q){
+      let parts=[q];
+      for(const w of walks){const v=isVert(w), next=[];
+        for(const [ax,ay,bx,by] of parts){
+          const a0=Math.max(v?ay:ax,Math.min(v?w.y0:w.x0,v?w.y1:w.x1)), a1=Math.min(v?by:bx,Math.max(v?w.y0:w.x0,v?w.y1:w.x1));
+          const c=a1-a0>40?walkAt(w,(a0+a1)/2):null;
+          if(c===null||c<=(v?ax:ay)+24||c>=(v?bx:by)-24)next.push([ax,ay,bx,by]);
+          else if(v)next.push([ax,ay,c,by],[c,ay,bx,by]); else next.push([ax,ay,bx,c],[ax,c,bx,by]);
+        }
+        parts=next;
+      }
+      return parts;
+    }
     const inPark=(x,y)=>parks.some(p=>pointIn(x,y,p));
     // Edificio emblemático: la manzana vecina a una plaza ({park, dir}) o a una esquina ({at:[calle,calle], dir}),
     // hacia dir ([0,-1] = norte, [1,-1] = noreste), y el rectángulo libre adentro. ax/ay: punto con el que alinearse.
@@ -287,7 +328,8 @@
       for(let k=20;k<700;k+=8){
         const x=ox+dir[0]/n*k,y=oy+dir[1]/n*k; if(inPark(x,y))continue;
         const b=blocks.findIndex(p=>pointIn(x,y,p)); if(b<0||b===own||plaza.some((c,i)=>c&&/plaza/i.test(data.parkNames?.[i]||"")&&pointIn(c[0],c[1],blocks[b])))continue;
-        const [ax,ay,bx,by]=box(blocks[b]);
+        const part=splitBox(box(blocks[b])).find(([a,c,d,e])=>x>=a&&x<=d&&y>=c&&y<=e); if(!part||onWalk(x,y,SW))continue;
+        const [ax,ay,bx,by]=part;
         for(let q=12;q<60;q+=2){const x0=ax+q,y0=ay+q,w=bx-ax-2*q,h=by-ay-2*q; if(w<20||h<20)break;
           if([[x0,y0],[x0+w,y0],[x0,y0+h],[x0+w,y0+h],[x0+w/2,y0],[x0+w/2,y0+h],[x0,y0+h/2],[x0+w,y0+h/2]].every(([a,c])=>clear(a,c)&&pointIn(a,c,blocks[b])))
             return {block:b,x:Math.ceil(x0),y:Math.ceil(y0),w:Math.floor(w),h:Math.floor(h),ax:ox,ay:oy};}
@@ -295,14 +337,19 @@
       }
       return null;
     }
-    // Peatonal (OSM no la trae como calle): desde la esquina at, derecho hacia dir hasta el asfalto de la calle to.
+    // Peatonal (OSM no la trae como calle). Desde la esquina at: hasta la esquina end, o derecho hacia dir
+    // hasta el asfalto de la calle to. Queda registrada: nada del plano se dibuja encima. Registrar antes de pintar.
     function peatonal(o){
       const ends=n=>new Set(edges.filter(e=>e.name===n).flatMap(e=>[e.u,e.v]));
-      const a=ends(o.at[0]), id=[...ends(o.at[1])].find(v=>a.has(v)); if(id===undefined)return null;
-      const [x0,y0]=nodes[id]; let left=false;
-      for(let k=4;k<1500;k+=2){const x=x0+o.dir[0]*k,y=y0+o.dir[1]*k,sf=surface(x,y);
-        if(sf===3)left=true; else if(left&&sf===0&&street(x,y)===o.to)return {x0,y0,x1:x,y1:y,half:o.half||16};}
-      return null;
+      const corner=([p,q])=>{const a=ends(p), id=[...ends(q)].find(v=>a.has(v));return id===undefined?null:nodes[id];};
+      const from=corner(o.at); if(!from)return null;
+      const [x0,y0]=from; let to=null;
+      if(o.end)to=corner(o.end);
+      else for(let k=4,left=false;k<1500&&!to;k+=2){const x=x0+o.dir[0]*k,y=y0+o.dir[1]*k,sf=surface(x,y);
+        if(sf===3)left=true; else if(left&&sf===0&&street(x,y)===o.to)to=[x,y];}
+      if(!to)return null;
+      const w={x0,y0,x1:to[0],y1:to[1],half:o.half||16,label:o.label||''};
+      walks.push(w); markCache=null; return w;
     }
     // Cómo diría un pasajero dónde queda un punto: la plaza de enfrente o la esquina más cercana.
     function place(x,y){
@@ -344,10 +391,12 @@
         .every(([a,b])=>clear(a,b)&&inside(a,b));
       // Recorre el interior de la manzana en celdas parejas, como las cuadras clásicas.
       function cells(p,size,fn){
-        const [ax,ay,bx,by]=box(p), q=15+SW+3, w=bx-ax-2*q, h=by-ay-2*q;
-        if(w<20||h<20)return;
-        const nx=Math.max(1,Math.round(w/size)), ny=Math.max(1,Math.round(h/size)), cw=w/nx, ch=h/ny;
-        for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)fn(Math.round(ax+q+i*cw),Math.round(ay+q+j*ch),Math.floor(cw),Math.floor(ch));
+        for(const [ax,ay,bx,by] of splitBox(box(p))){
+          const q=15+SW+3, w=bx-ax-2*q, h=by-ay-2*q;
+          if(w<20||h<20)continue;
+          const nx=Math.max(1,Math.round(w/size)), ny=Math.max(1,Math.round(h/size)), cw=w/nx, ch=h/ny;
+          for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)fn(Math.round(ax+q+i*cw),Math.round(ay+q+j*ch),Math.floor(cw),Math.floor(ch));
+        }
       }
       function building(x,y,w,h){
         const hgt=ri(3,7); rect(x+hgt,y+hgt,w,h,P.shadow);
@@ -374,8 +423,7 @@
       g.save(); if(mask){poly(mask);g.clip();}
       rect(0,0,width,height,P.yard);
       // 2. Manzanas: edificios, casas, playas de estacionamiento y plazoletas.
-      const walks=marks.filter(m=>m.walk).map(m=>m.walk), busy=[
-        ...walks.map(w=>[Math.min(w.x0,w.x1)-w.half-4,Math.min(w.y0,w.y1)-w.half-4,Math.max(w.x0,w.x1)+w.half+4,Math.max(w.y0,w.y1)+w.half+4]),
+      const busy=[
         ...marks.filter(m=>m.spot?.block===-1).map(({spot:p})=>[p.x-8,p.y-8,p.x+p.w+8,p.y+p.h+8])];
       const isBusy=(x,y)=>busy.some(q=>x>=q[0]&&x<=q[2]&&y>=q[1]&&y<=q[3]);
       for(const [bi,b] of blocks.entries()){
@@ -437,13 +485,22 @@
         g.restore();
       }
       g.restore();
-      // Peatonales: adoquines en hileras trabadas, cordón claro y algún árbol en maceta.
-      for(const w of walks){
-        const ax=Math.min(w.x0,w.x1)-w.half, ay=Math.min(w.y0,w.y1)-w.half, bx=Math.max(w.x0,w.x1)+w.half, by=Math.max(w.y0,w.y1)+w.half, vert=Math.abs(w.x1-w.x0)<Math.abs(w.y1-w.y0);
-        rect(ax,ay,bx-ax,by-ay,'#a8927a');
-        for(let y=ay,r=0;y<by;y+=4,r++)for(let x=ax-(r%2)*3;x<bx;x+=6){const X=Math.max(ax,x),W=Math.min(x+5,bx)-X; if(W>0)rect(X,y,W,3,(r*7+x)%5?'#c2ad92':'#b7a084');}
-        if(vert){rect(ax,ay,2,by-ay,'#e0d6c4');rect(bx-2,ay,2,by-ay,'#e0d6c4');for(let y=ay+30;y<by-20;y+=56){tree(ax+7,y,4);tree(bx-7,y+28,4);}}
-        else {rect(ax,ay,bx-ax,2,'#e0d6c4');rect(ax,by-2,bx-ax,2,'#e0d6c4');for(let x=ax+30;x<bx-20;x+=56){tree(x,ay+7,4);tree(x+28,by-7,4);}}
+      // Peatonales: primero todos los cordones y después los adoquines, para que los cruces queden limpios.
+      const band=(w,half,fn)=>{const v=isVert(w), a=Math.round(Math.min(v?w.y0:w.x0,v?w.y1:w.x1)), b=Math.round(Math.max(v?w.y0:w.x0,v?w.y1:w.x1));
+        for(let t=a;t<b;t+=4){const c=Math.round(walkAt(w,t+2))-half, h=Math.min(4,b-t);
+          fn(v?c:t, v?t:c, v?2*half:h, v?h:2*half, t, c);}};
+      for(const w of walks)band(w,w.half,(x,y,W,H)=>rect(x,y,W,H,'#e0d6c4'));
+      for(const w of walks){const v=isVert(w);
+        band(w,w.half-2,(x,y,W,H,t,c)=>{rect(x,y,W,H,'#a8927a');
+          const r=t>>2;
+          for(let k=-(r%2)*3;k<2*w.half-4;k+=6){const p=Math.max(0,k), n=Math.min(k+5,2*w.half-4)-p; if(n<=0)continue;
+            rect(v?c+p:t, v?t:c+p, v?n:Math.min(3,H||3,W), v?Math.min(3,H):n, (r*7+c+k)%5?'#c2ad92':'#b7a084');}});
+      }
+      // Árboles en maceta a los costados, sin pisar calles ni el cruce con otra peatonal.
+      for(const w of walks){const v=isVert(w), a=Math.min(v?w.y0:w.x0,v?w.y1:w.x1), b=Math.max(v?w.y0:w.x0,v?w.y1:w.x1);
+        for(let t=a+30,n=0;t<b-20;t+=28,n++){const c=walkAt(w,t)+(n%2?1:-1)*(w.half-7), x=Math.round(v?c:t), y=Math.round(v?t:c), r=nearest(x,y);
+          if((r&&r.d<r.e.half+SW+5)||walks.some(o=>o!==w&&isVert(o)!==v&&Math.abs((v?y:x)-walkAt(o,v?x:y))<o.half+5))continue;
+          tree(x,y,4);}
       }
       // Edificios fuera de las manzanas jugables (al otro lado de la avenida del borde): solo se ven.
       for(const m of marks)if(m.spot?.block===-1){const {x,y,w,h}=m.spot;drawMark(m,[[x-6,y-6],[x+w+6,y-6],[x+w+6,y+h+6],[x-6,y+h+6]]);}
@@ -466,6 +523,16 @@
       g.font='8px "Press Start 2P", ui-monospace, monospace';g.textAlign='center';g.textBaseline='middle';
       for(const q of M.labels)local(q,()=>{const a=snap(Math.atan2(q.uy,q.ux));if(a>Math.PI/2+.01||a<-Math.PI/2+.01)g.rotate(Math.PI);
         g.fillStyle='rgba(0,0,0,.25)';g.fillText(q.text,1,2);g.fillStyle='rgba(236,234,226,.78)';g.fillText(q.text,0,1);});
+      // Nombre de cada peatonal: una vez por cuadra, entre calle y calle.
+      for(const w of walks){ if(!w.label)continue;
+        const v=isVert(w), a=Math.min(v?w.y0:w.x0,v?w.y1:w.x1), b=Math.max(v?w.y0:w.x0,v?w.y1:w.x1), W=w.label.length*8;
+        const free=t=>{const c=walkAt(w,t), r=nearest(v?c:t,v?t:c); return (!r||r.d>r.e.half+SW)&&!walks.some(o=>o!==w&&isVert(o)!==v&&Math.abs(t-walkAt(o,c))<o.half);};
+        for(let t=a,s=null;t<=b+1;t++){
+          if(t<=b&&free(t)){if(s===null)s=t;continue;}
+          if(s!==null&&t-s>W+12){const m=(s+t)/2,c=walkAt(w,m); g.save(); g.translate(Math.round(v?c:m),Math.round(v?m:c)); if(v)g.rotate(Math.PI/2);
+            g.fillStyle='rgba(0,0,0,.3)';g.fillText(w.label,1,2);g.fillStyle='#f4f1e6';g.fillText(w.label,0,1);g.restore();}
+          s=null;}
+      }
       // Nombre de las plazas
       for(const [i,p] of parks.entries()){const name=data.parkNames?.[i];if(!name||marks.some(m=>m.plaza===name&&m.img))continue;
         const [ax,ay,bx,by]=box(p),w=g.measureText(name.toUpperCase()).width;

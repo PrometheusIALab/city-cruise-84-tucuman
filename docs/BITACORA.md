@@ -201,3 +201,35 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 5. Biblioteca `Prometheus-Urban-Assets`.
 
 **Prompt de continuidad:** «Leé `docs/BITACORA.md` del repo `city-cruise-84-tucuman`. Seguimos con la etapa 1: proponé la manzana piloto. Probar en el link de prueba antes de subir».
+
+## 2026-12-12 · Peatonales, flechas por cuadra y cortes (publicado)
+
+**Pedido:** agregar las peatonales que faltan, sin nada encima, y como mucho 2 flechas y 2 nombres de calle por cuadra.
+
+**Cuadras verificadas** (aprobadas por Edu antes de programar):
+- Muñecas (Gelsi): Córdoba → 24 de Setiembre, 3 cuadras. Ord. 1542/90, texto según Ord. 2911/00.
+- Mendoza (Isauro Martínez): 25 de Mayo → Junín, 3 cuadras. Ord. 2346/95.
+- Siguen con autos (semipeatonales o fuera de ordenanza): Mendoza al 800, 25 de Mayo, San Martín y Muñecas al norte de Córdoba.
+- Sin confirmar ubicación: Paseo de los Próceres y Paseo Argüello (figuran en el digesto municipal).
+
+**Cómo se hizo:**
+- `index.html`: `PEATONALES_DEF`, definidas antes que `LANDMARKS`, para que ningún edificio emblemático quede encima.
+- `maps/vector-city.js`: `peatonal()` va de esquina a esquina y queda registrada; las manzanas se parten por la peatonal (`splitBox`); no se pintan sendas, flechas, nombres ni línea amarilla encima; cada peatonal lleva su nombre.
+- Flechas y nombres: ver «Ajustes tras la prueba».
+- El auto no entra a las peatonales (igual que Congreso).
+- `sw.js`: caché `v11`.
+
+**Ajustes tras la prueba** (pedido de Edu, 12/12/2026):
+- Flechas y nombres por cuadra, de cruce vehicular a cruce vehicular (`markings()`; una peatonal que cruza no corta la cuadra de una calle). Cuadra corta: una flecha al entrar y el nombre después. Larga (más de `LONG` = 280 px): flecha y nombre al empezar, nombre y flecha al terminar. Doble mano: solo nombre.
+- Avenidas o calzadas gemelas comparten un nombre.
+- Cortes: solo se veían ferias porque marcha y procesión tenían una sola calle posible y, si estaba a la vista, pasaban a feria. Ahora se turnan (marcha, procesión, feria); si la calle del edificio está a la vista, van a otra cercana. Primero a los 30 s, duran 90 s, el siguiente a los 30 a 60 s.
+
+**Verificado:** `node --test tests/vector.test.js`, 5 de 5 (se agregó la prueba de peatonales). Vista en navegador a tamaño celular. `tests/browser.mjs` falla en la línea 89 (palanca `'N' !== '1'`) con y sin estos cambios: queda por revisar.
+
+**Aprobado:** Edu lo probó y el 12/12/2026 pidió commit y subida a `main`.
+
+**Pendiente:** revisar `tests/browser.mjs`. El link de prueba se arma aplicando el diff de `index.html` sobre su propia copia (usa la fuente de Google) y subiendo `maps/vector-city.js`.
+
+**Próxima sesión:** el aspecto de las manzanas vistas desde arriba (etapas 1 y 2: manzana piloto y estilo gráfico).
+
+**Prompt de continuidad:** «Leé `docs/BITACORA.md` del repo `city-cruise-84-tucuman`. Vamos a trabajar el aspecto de las cuadras vistas desde arriba. Proponé una manzana piloto y el estilo antes de programar, probá en el link de prueba y subí a `main` solo con mi OK».

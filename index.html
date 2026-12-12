@@ -491,6 +491,14 @@ const mapThumb=document.createElement('canvas');
 mapThumb.width=144;mapThumb.height=144;
 mapThumb.getContext('2d').drawImage(world,0,0,144,144);
 // Los nombres pintados en el asfalto usan la fuente pixelada: el plano se pinta una vez, cuando la fuente está lista.
+// Peatonales (OSM no las trae como calles). Van antes que los edificios, para que ninguno quede encima.
+// Muñecas (Gelsi): Córdoba a 24 de Setiembre. Mendoza (Isauro Martínez): 25 de Mayo a Junín. Congreso: San Lorenzo a 24.
+const PEATONALES_DEF = [
+  { at: ['Congreso de Tucumán','San Lorenzo'], dir: [0,-1], to: '24 de Setiembre de 1812', label: 'CONGRESO' },
+  { at: ['Ildefonso de las Muñecas','Córdoba'], end: ['Buenos Aires','24 de Setiembre de 1812'], label: 'MUÑECAS' },
+  { at: ['Mendoza','25 de Mayo de 1810'], end: ['Mendoza','Junín'], label: 'MENDOZA' },
+];
+const PEATONALES = city ? PEATONALES_DEF.map(o => ({ walk: city.peatonal(o) })).filter(p => p.walk) : [];
 // Edificios emblemáticos (imágenes vistas desde arriba): van en la manzana vecina a una plaza o a una esquina, hacia dir.
 // face: hacia dónde mira la fachada (por defecto, hacia la plaza).
 const LANDMARKS = city ? [
@@ -506,10 +514,6 @@ const LANDMARKS = city ? [
 const PLAZAS = city ? [
   { plaza: 'Plaza Independencia', src: 'maps/plaza-independencia.png', center: { src: 'maps/estatua.png', size: .34 } },
 ] : [];
-// Peatonales (OSM no las trae como calles): desde una esquina, derecho hasta la calle "to".
-const PEATONALES = city ? [
-  { at: ['Congreso de Tucumán','San Lorenzo'], dir: [0,-1], to: '24 de Setiembre de 1812' },
-].map(o => ({ walk: city.peatonal(o) })).filter(p => p.walk) : [];
 const BUS = new Image(); BUS.src = 'maps/colectivo.png';
 // Estación de servicio y comida rápida en esquinas reales: la manzana del lado (sx,sy) de la esquina de dos calles.
 // La playa (72 px) arranca donde termina la vereda; u se aleja de la calle vertical y v de la horizontal.
@@ -551,7 +555,7 @@ if(city){
   const loadImg=l=>new Promise(ok=>{const im=new Image();im.onload=()=>{l.img=im;ok();};im.onerror=()=>ok();im.src=l.src;});
   const font=document.fonts?document.fonts.load('8px "Press Start 2P"').catch(()=>{}):null;
   Promise.all([font,...LANDMARKS.map(loadImg),...PLAZAS.map(loadImg),...PLAZAS.filter(p=>p.center).map(p=>loadImg(p.center))]).then(()=>{
-    city.paint(g,P,[...LANDMARKS,...PLAZAS].filter(l=>l.img).concat(PEATONALES));mapThumb.getContext('2d').drawImage(world,0,0,144,144);});
+    city.paint(g,P,[...LANDMARKS,...PLAZAS].filter(l=>l.img));mapThumb.getContext('2d').drawImage(world,0,0,144,144);});
 }
 // v0.12: marco de vereda (se dibuja aparte, alrededor del mundo)
 const rim = document.createElement('canvas'); rim.width = rim.height = city ? 1 : W + 2*M;
@@ -1032,8 +1036,9 @@ function updateGuide(){
 // Cada tanto se corta una cuadra unos minutos: feria, marcha o procesión frente a la Catedral.
 // Los autos (y el colectivo de la 4) eligen otro camino; el jugador choca con las vallas.
 const EV_KINDS = { feria: 'Feria', marcha: 'Marcha', procesion: 'Procesión' };
-const EV_LEN = 180, EV_FIRST = 70, EV_GAP = () => 150 + Math.random()*120;   // segundos de juego
-const ev = { next: EV_FIRST, t: 0, kind: null };
+const EV_LEN = 90, EV_FIRST = 30, EV_GAP = () => 30 + Math.random()*30;   // segundos de juego
+const EV_TURN = ['marcha', 'procesion', 'feria'];                          // se turnan, así aparecen los tres
+const ev = { next: EV_FIRST, t: 0, kind: null, turn: 0 };
 const routeEdges = city ? new Set(city.routes.map(d => d.e)) : null;
 const segDist = (e, x, y) => { const t = clamp((x-e.x)*e.dx + (y-e.y)*e.dy, 0, e.len); return Math.hypot(e.x + e.dx*t - x, e.y + e.dy*t - y); };
 // Una cuadra entera, de esquina a esquina: OSM a veces la parte en tramos cortos.
@@ -1048,25 +1053,26 @@ function cuadra(e){
   return { set, e: { x: ax, y: ay, dx: (bx - ax)/len, dy: (by - ay)/len, len, half: e.half, name: e.name } };
 }
 function evStart(want){
-  const view = Math.max(vw, vh) * 0.75;
+  const view = Math.max(vw, vh) * 0.6;
   const fits = q => q && q.e.len > 110 && [...q.set].every(x => routeEdges.has(x)) && segDist(q.e, car.x, car.y) > view;
   const named = city.edges.filter(e => e.name && !/^Avenida/.test(e.name) && e.kind !== 'service');
-  let kind = want || pick(['feria', 'marcha', 'procesion']), q = null;
+  const kind = want || EV_TURN[ev.turn % EV_TURN.length]; let q = null, front = false;
   const L = LANDMARKS.find(l => l.name === (kind === 'procesion' ? 'la Catedral' : 'la Casa de Gobierno'));
   if (kind !== 'feria' && L){ const [x, y, w, h] = L.rect || [L.spot.x, L.spot.y, L.spot.w, L.spot.h], f = L.face || [-L.dir[0], -L.dir[1]];
     const fx = x + w/2 + f[0]*(w/2 + 30), fy = y + h/2 + f[1]*(h/2 + 30);          // la calle frente a la fachada
     const e = named.filter(e => segDist(e, fx, fy) < 60).sort((a, b) => segDist(a, fx, fy) - segDist(b, fx, fy))[0];
-    q = e && cuadra(e); if (!fits(q)) q = null; }
-  if (!q){ kind = 'feria'; const P0 = city.parks[window.TUCUMAN_MAP.parkNames.indexOf('Plaza Independencia')] || [[car.x, car.y]];
-    const cx = P0.reduce((s, p) => s + p[0], 0) / P0.length, cy = P0.reduce((s, p) => s + p[1], 0) / P0.length;
-    const near = named.filter(e => segDist(e, cx, cy) < 900);
-    for (let k = 0; k < 30 && near.length && !q; k++){ const c = cuadra(pick(near)); if (fits(c)) q = c; } }
-  if (!q){ ev.next = 20; return; }
+    q = e && cuadra(e); if (fits(q)) front = true; else q = null; }
+  // Si esa cuadra está a la vista (o es la feria), va a otra cercana al auto, apenas fuera de la pantalla.
+  if (!q){ const near = named.filter(e => segDist(e, car.x, car.y) > view).sort((a, b) => segDist(a, car.x, car.y) - segDist(b, car.x, car.y));
+    const some = []; for (const e of near){ const c = cuadra(e); if (fits(c)) some.push(c); if (some.length >= 12) break; }
+    if (some.length) q = pick(some); }
+  if (!q){ ev.next = 5; return; }
+  if (!want) ev.turn++;
   const e = q.e;
   closed = { e, set: q.set, t0: 28, t1: e.len - 28 }; ev.kind = kind; ev.t = 0;     // de cebra a cebra
   // Los autos que estaban en esa cuadra (fuera de la vista) aparecen en otra.
   for (const c of traffic) if (q.set.has(c.d.e)){ let d; do d = city.trafficAt(Math.floor(Math.random()*400)); while (q.set.has(d.d.e)); Object.assign(c, d); }
-  toast((kind === 'procesion' ? 'Procesión frente a la Catedral, en ' : kind === 'marcha' ? 'Marcha frente a la Casa de Gobierno, en ' : 'Feria en ') + e.name.replace(/ de \d{4}$/, '') + ': cuadra cortada por unos minutos.', 3800);
+  toast((kind === 'procesion' ? (front ? 'Procesión frente a la Catedral, en ' : 'Procesión en ') : kind === 'marcha' ? (front ? 'Marcha frente a la Casa de Gobierno, en ' : 'Marcha en ') : 'Feria en ') + e.name.replace(/ de \d{4}$/, '') + ': cuadra cortada por unos minutos.', 3800);
 }
 function updateEvents(dt){
   if (!city) return;
