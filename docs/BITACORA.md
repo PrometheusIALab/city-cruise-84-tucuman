@@ -4,7 +4,7 @@ Qué se hizo, en qué orden y cómo, desde la ciudad clásica hasta la versión 
 El detalle línea por línea está en los commits (`git log`). Acá van las decisiones y el porqué.
 
 - Juego publicado: https://city-cruise-84-tucuman.pages.dev
-- Repo: https://github.com/Chatgpt-Prometheus/city-cruise-84-tucuman (rama `main`)
+- Repo: https://github.com/PrometheusIALab/city-cruise-84-tucuman (rama `main`)
 - Versión clásica, aparte y sin tocar: repo `city-cruise-84`, rama `main`
 
 ## 1. Punto de partida: la ciudad clásica (noviembre–diciembre 2026)
@@ -259,3 +259,11 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 **Qué se hizo:** se reemplazó el apodo del autor por "el autor" en esta bitácora, porque el repositorio es público. Surgió de la auditoría de repositorios de PrometheusIALab del 12/12/2026. No cambió el juego.
 
 **Completado el mismo día:** también se reemplazó el apodo en `docs/MANZANAS.md` (línea 16). El repositorio ya no nombra al autor.
+
+## 12/12/2026 · Cambio de nombre de la cuenta de GitHub a PrometheusIALab
+
+**Qué se hizo:** la cuenta de GitHub pasó de `Chatgpt-Prometheus` a `PrometheusIALab`, igual a la marca. En este repositorio se reemplazó el nombre viejo en enlaces, rutas de repositorio e instrucciones. En las entradas que cuentan lo que pasó antes de este día quedó escrito "Chatgpt-Prometheus (hoy PrometheusIALab)" para no cambiar el historial. No cambió el código.
+
+**Cómo:** script de reemplazo sobre los archivos de texto (`github.com/Chatgpt-Prometheus/` y `Chatgpt-Prometheus/<repo>` pasan a `PrometheusIALab`), conservando los finales de línea de cada archivo. Hecho por Claude desde la nube.
+
+**Pendiente en cada PC con un clon de este repo:** `git remote set-url origin https://github.com/PrometheusIALab/<repo>.git` (GitHub redirige la dirección vieja, pero conviene actualizarla).
