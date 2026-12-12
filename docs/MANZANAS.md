@@ -13,7 +13,7 @@ Método y código para que un plano cenital en canvas 2D se vea como ciudad. Pen
 5. Probar en el teléfono con el link de prueba. A `main` solo con el OK.
 6. Registrar en la bitácora y en este documento.
 
-Prototipos de este proyecto (12/12/2026): A centro comercial, B torres, C galería, D casco antiguo. Edu eligió **A como base con torres de B en algunas manzanas**. El código de C y D no se conserva.
+Prototipos de este proyecto (12/12/2026): A centro comercial, B torres, C galería, D casco antiguo. El autor eligió **A como base con torres de B en algunas manzanas**. El código de C y D no se conserva.
 
 ## Código: `maps/manzanas.js`
 

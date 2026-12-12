@@ -258,4 +258,4 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 **Qué se hizo:** se reemplazó el apodo del autor por "el autor" en esta bitácora, porque el repositorio es público. Surgió de la auditoría de repositorios de PrometheusIALab del 12/12/2026. No cambió el juego.
 
-**Pendiente:** `docs/MANZANAS.md` todavía nombra al autor en la línea 16.
+**Completado el mismo día:** también se reemplazó el apodo en `docs/MANZANAS.md` (línea 16). El repositorio ya no nombra al autor.
