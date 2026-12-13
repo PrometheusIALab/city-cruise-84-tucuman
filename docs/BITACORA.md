@@ -345,3 +345,20 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 **Prompt de continuidad**
 > Leé `docs/BITACORA.md` y `docs/MANZANAS.md` del repo PrometheusIALab/city-cruise-84-tucuman. Está todo publicado. Esperá las observaciones de la prueba; verificá con `node --test tests/vector.test.js` y subí a `main` solo con el OK del autor.
+
+## 13/12/2026 · Música de Chaikovski: notas revisadas contra la partitura y crédito nuevo
+
+**Qué se hizo:** Edu eligió mantener el tema de Chaikovski. Las notas del tema se compararon con la reducción para dos pianos de la edición de P. Jurgenson (Moscú, plancha 2592, 3.ª edición revisada por el autor, dominio público, IMSLP n.º 932412), pentagrama superior del piano II (cuerdas), páginas 2 y 5.
+- Compases 0 a 17 (primera vuelta): coinciden nota por nota con la partitura. Diferencias que son del arreglo y se dejan: el re bemol agudo al comienzo de la vuelta (hace de acorde inicial y de cierre al repetir) y el último re bemol, que en el juego dura una negra y en la partitura una corchea.
+- Compases 18 a 26 (segunda vuelta): tenían adornos (apoyaturas, semicorcheas y tresillos) que no están en la partitura; venían del MIDI de flutetunes.com. Se quitaron y la segunda vuelta repite el tema como lo escribe Chaikovski (en la partitura, la segunda vuelta de las cuerdas, en la letra A, arranca con las mismas notas que la primera y sin esos adornos; se revisaron sus primeros compases). Compases 27 a 34 sin cambios. La melodía pasó de 156 a 142 notas; tempo, acordes, bajo, batería y duración del loop siguen iguales.
+- Crédito: el comentario del código y el README ya no citan flutetunes.com. Ahora citan la partitura de Jurgenson en IMSLP.
+- No se tocó nada más del juego.
+
+**Cómo:** se leyó el PDF de IMSLP en el navegador y se comparó compás por compás con `CHAI_MEL`. Los cambios se hicieron con un script que verifica que no haya notas superpuestas y que los compases 19 a 26 queden iguales a los 1 a 8. Se aplicó lo mismo en `city-cruise-84` y `city-cruise-84-privado`. En este repo además se subió la caché del service worker a `v16` para que los celulares bajen el `index.html` nuevo. Hecho por Claude desde la nube, firmado como PrometheusIALab.
+
+**Pruebas:** `node --test tests/vector.test.js` pasa (8 de 8) y la sintaxis de los scripts y del service worker también. La prueba con navegador (`tests/browser.mjs`) no se pudo correr en la nube porque no hay navegador instalado; conviene que Edu escuche la música en el celular.
+
+**Pendiente:** escuchar la segunda vuelta del tema en el celular y confirmar que suena bien.
+
+**Prompt de continuidad**
+> Leé esta entrada de `docs/BITACORA.md`. Cloudflare Pages publica solo con cada push a `main`. La música de Chaikovski ya usa las notas de la partitura de Jurgenson (IMSLP n.º 932412) y no depende de flutetunes.com. Si Edu escucha algo raro en la segunda vuelta del tema (compases 18 a 34 de `CHAI_MEL` en `index.html`), comparalo con la página 2 de esa partitura antes de cambiar notas, y no agregues adornos que no estén escritos.
