@@ -39,6 +39,17 @@
     const project=p=>{const [x,y]=turn(p);return [(x-x0)*scale+pad,(y-y0)*scale+pad];};
     const nodes=data.nodes.map(project), parks=(data.parks||[]).map(p=>(p.points||p).map(project));
     const mask=data.boundary?.map(project);
+    // Ajustes por calle: {nombre:{ancho, vereda, correr}}. correr mueve el eje (px, + al sur) y la plaza
+    // que está al norte se estira o encoge hasta el nuevo eje.
+    const ajustes=data.ajustes||{}, movidos=new Set();
+    for(const r of data.roads){const a=ajustes[r.name]; if(!a?.correr)continue;
+      const ids=[...new Set(r.nodes)], antes=ids.reduce((s,i)=>s+nodes[i][1],0)/ids.length;
+      const x0=Math.min(...ids.map(i=>nodes[i][0])), x1=Math.max(...ids.map(i=>nodes[i][0]));
+      for(const p of parks){if(!p.length)continue;
+        const xs=p.map(q=>q[0]), ys=p.map(q=>q[1]), y0=Math.min(...ys), y1=Math.max(...ys), cx=(Math.min(...xs)+Math.max(...xs))/2;
+        if(cx>x0&&cx<x1&&Math.abs(y1-antes)<30)for(const q of p)if(q[1]>(y0+y1)/2)q[1]=antes+a.correr;}
+      for(const i of ids)if(!movidos.has(i)){movidos.add(i);nodes[i][1]+=a.correr;}
+    }
     const blocks=(data.blocks||[]).map(face=>face.map(id=>nodes[id]));
     const allowed=(x,y)=>x>=0&&y>=0&&x<width&&y<height&&(!mask || pointIn(x,y,mask));
     const edges=[], dirs=[], adj=nodes.map(()=>[]), tiles=new Map();
@@ -62,8 +73,8 @@
       const u=r.nodes[i-1],v=r.nodes[i], [x,y]=nodes[u],[xx,yy]=nodes[v];
       const dx=xx-x,dy=yy-y,len=Math.hypot(dx,dy);
       if(len<0.01)continue;
-      const half=(ROAD[r.kind.replace(/_link$/,'')]||26)/2;
-      const e={u,v,x,y,xx,yy,len,dx:dx/len,dy:dy/len,half,name:r.name||'',kind:r.kind,oneway:r.oneway||0}; edges.push(e);
+      const adj0=ajustes[r.name], half=(adj0?.ancho||ROAD[r.kind.replace(/_link$/,'')]||26)/2;
+      const e={u,v,x,y,xx,yy,len,dx:dx/len,dy:dy/len,half,name:r.name||'',kind:r.kind,oneway:r.oneway||0,sw:adj0?.vereda??SW}; edges.push(e);
       if(e.oneway!==-1)directed(e,u,v,1);
       if(e.oneway!==1)directed(e,v,u,-1);
       const q=half+50; insert(tiles,Math.min(x,xx)-q,Math.min(y,yy)-q,Math.max(x,xx)+q,Math.max(y,yy)+q,e);
@@ -110,7 +121,7 @@
       // The boundary avenues remain driveable along both sides of their axes.
       if(r&&r.d<=r.e.half)return 0;
       if(nearBorder(x,y))return 3;
-      if(r&&r.d<=r.e.half+SW)return 1;
+      if(r&&r.d<=r.e.half+r.e.sw)return 1;
       // Block interiors stop the vehicle: se circula por calles y veredas.
       return 3;
     }
@@ -149,6 +160,7 @@
     const ABBR=[[/^Avenida /i,'Av. '],[/\bGeneral\b/i,'Gral.'],[/\bDoctor\b/i,'Dr.'],[/\bPresidente\b/i,'Pte.'],
       [/\bPasaje\b/i,'Pje.'],[/\bCoronel\b/i,'Cnel.'],[/\bRepública\b/i,'Rep.'],[/\bMonseñor\b/i,'Mons.'],[/\bTeniente\b/i,'Tte.']];
     const labelsFor=name=>{
+      if(/^Congreso de Tucumán$/.test(name))return ['CONGRESO'];   // así se la conoce
       let s=name; for(const [a,b] of ABBR)s=s.replace(a,b);
       s=s.toUpperCase().replace(/[ÁÉÍÓÚÜ]/g,c=>'AEIOUU'['ÁÉÍÓÚÜ'.indexOf(c)]);
       if(/^(GIRO|GIRO LIBRE|ROTONDA)$/.test(s))return [];
@@ -300,7 +312,7 @@
       });
     }
     const box=p=>{const xs=p.map(a=>a[0]),ys=p.map(a=>a[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];};
-    const clear=(x,y)=>{const n=nearest(x,y);return allowed(x,y)&&!onWalk(x,y,SW)&&(!n||n.d>n.e.half+SW+2);};
+    const clear=(x,y)=>{const n=nearest(x,y);return allowed(x,y)&&!onWalk(x,y,SW)&&(!n||n.d>n.e.half+n.e.sw+2);};
     function splitBox(q){
       let parts=[q];
       for(const w of walks){const v=isVert(w), next=[];
@@ -457,15 +469,17 @@
           tree(x,y,4);}
       }
       // Edificios fuera de las manzanas jugables (al otro lado de la avenida del borde): solo se ven.
-      for(const m of marks)if(m.spot?.block===-1){const {x,y,w,h}=m.spot;drawMark(m,[[x-6,y-6],[x+w+6,y-6],[x+w+6,y+h+6],[x-6,y+h+6]]);}
+      for(const m of marks)if(m.spot?.block===-1&&!m.encima){const {x,y,w,h}=m.spot;drawMark(m,[[x-6,y-6],[x+w+6,y-6],[x+w+6,y+h+6],[x-6,y+h+6]]);}
       // 4. Calles: vereda con baldosas, cordón y asfalto.
       const tc=g.canvas.ownerDocument.createElement('canvas'); tc.width=tc.height=8;
       const tg=tc.getContext('2d'); tg.fillStyle=P.side;tg.fillRect(0,0,8,8);tg.fillStyle=P.sideLine;tg.fillRect(0,0,8,1);tg.fillRect(0,0,1,8);
       g.lineJoin='round';g.lineCap='round';
       for(const [col,b] of [[g.createPattern(tc,'repeat'),SW],[P.curb,1],[P.road,0]])for(const e of edges){
-        g.lineWidth=e.half*2+b*2;g.strokeStyle=col;g.beginPath();g.moveTo(e.x,e.y);g.lineTo(e.xx,e.yy);g.stroke();
+        g.lineWidth=e.half*2+(b===SW?e.sw:b)*2;g.strokeStyle=col;g.beginPath();g.moveTo(e.x,e.y);g.lineTo(e.xx,e.yy);g.stroke();
       }
       g.lineCap='butt';
+      // Edificios que van por encima de la vereda (manzanas angostas).
+      for(const m of marks)if(m.spot?.block===-1&&m.encima){const {x,y,w,h}=m.spot;g.save();g.beginPath();g.rect(x,y,w,h);g.clip();drawMark(m,[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]);g.restore();}
       // 5. Pintura del piso: cebras, línea amarilla, flechas y el nombre de la calle sobre el asfalto.
       const M=markings();
       const local=(q,fn)=>{g.save();g.translate(Math.round(q.x),Math.round(q.y));g.rotate(snap(Math.atan2(q.uy,q.ux)));fn();g.restore();};
@@ -519,7 +533,19 @@
       const mid=lane(c.d,c.s,1,0);
       c.x=mid.x+(p.x-mid.x)*endpoint;c.y=mid.y+(p.y-mid.y)*endpoint;c.a=p.a;
     }
-    return {width,height,edges,dirs,nodes,parks,routes,spawn,surface,nearest,street,suggestedAngle,paint,curb,trafficAt,advance,landmarkSpot,peatonal,place,lights,lightAt,lightState,axisOf,markings,touches};
+    // Distancia (px) que le falta al jugador para su línea de frenado si tiene un semáforo en rojo adelante; si no, null.
+    function redAhead(x,y,a,time){
+      const fx=Math.sin(a), fy=-Math.cos(a); let best=null;
+      for(const d of dirs){
+        const L=lightAt.get(d.v); if(!L||d.dx*fx+d.dy*fy<.8)continue;
+        const n=nodes[d.v], along=(n[0]-x)*d.dx+(n[1]-y)*d.dy;
+        if(along<0||along>110||Math.abs((n[0]-x)*d.dy-(n[1]-y)*d.dx)>d.e.half+2)continue;
+        const rem=along-((d.e.stop?.[d.v]??L.stop+11)+11);
+        if(rem>-6&&(best===null||rem<best)&&lightState(L,axisOf(d.e),time)==='R')best=rem;
+      }
+      return best;
+    }
+    return {redAhead,width,height,edges,dirs,nodes,parks,routes,spawn,surface,nearest,street,suggestedAngle,paint,curb,trafficAt,advance,landmarkSpot,peatonal,place,lights,lightAt,lightState,axisOf,markings,touches};
   }
   const api={create};
   if(typeof module==='object'&&module.exports)module.exports=api;

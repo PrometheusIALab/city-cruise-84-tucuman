@@ -106,3 +106,34 @@ test('manzanas de ciudad: en todo el plano, fuera de calles, veredas y pintura; 
   assert(P.some(p=>p.torres===0)&&P.some(p=>p.torres>0));
   assert.deepEqual(plan(R[0],.5),P[0]);
 });
+
+test('redAhead: frena solo con el semáforo en rojo y antes de la esquina', () => {
+  const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
+  const box = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../maps/tucuman-data.js'), 'utf8'), box);
+  const city = require('../maps/vector-city.js').create(box.window.TUCUMAN_MAP);
+  let tried = 0;
+  for (const d of city.dirs) {
+    const L = city.lightAt.get(d.v);
+    if (!L || d.e.len < 90) continue;
+    const [nx, ny] = city.nodes[d.v], back = L.stop + 40;
+    const x = nx - d.dx * back, y = ny - d.dy * back, a = Math.atan2(d.dx, -d.dy);
+    const seen = [];
+    for (let t = 0; t < 16; t += .5) seen.push(city.redAhead(x, y, a, t));
+    assert.ok(seen.some(v => v === null), 'con verde no frena');
+    assert.ok(seen.some(v => v !== null && v > 0), 'con rojo frena');
+    if (++tried === 20) break;
+  }
+  assert.equal(tried, 20);
+});
+
+test('ajustes: angosta y corre una calle, y estira la plaza del norte', () => {
+  const base = () => ({ nodes: [[0,0],[200,0],[0,100],[200,100]], parks: [[[20,10],[180,10],[180,95],[20,95]]],
+    roads: [{ nodes: [0,1], name: 'Norte', kind: 'residential' }, { nodes: [2,3], name: 'Pasaje', kind: 'residential' },
+            { nodes: [0,2], name: 'Oeste', kind: 'residential' }, { nodes: [1,3], name: 'Este', kind: 'residential' }] });
+  const a = create(base()), b = create({ ...base(), ajustes: { Pasaje: { ancho: 16, vereda: 3, correr: -10 } } });
+  const calle = c => c.edges.find(e => e.name === 'Pasaje');
+  assert.equal(calle(b).half, 8);
+  assert.equal(calle(b).y, calle(a).y - 10);
+  assert.equal(Math.max(...b.parks[0].map(p => p[1])), calle(b).y);
+});

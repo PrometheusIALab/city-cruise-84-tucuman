@@ -5,7 +5,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 ROOT=Path(__file__).resolve().parent.parent
 FILES=[
     'index.html','manifest.json','sw.js','icon-192.png','icon-512.png',
-    'maps/vector-city.js','maps/manzanas.js','maps/tucuman-data.js','maps/tucuman.json','maps/casa-gobierno.png','maps/catedral.png','maps/san-francisco.png','maps/casa-historica.png','maps/teatro-san-martin.png','maps/plaza-independencia.png','maps/estatua.png','maps/colectivo.png','maps/portada.jpg',
+    'maps/vector-city.js','maps/manzanas.js','maps/tucuman-data.js','maps/tucuman.json','maps/casa-gobierno.png','maps/catedral.png','maps/san-francisco.png','maps/casa-historica.png','maps/teatro-san-martin.png','maps/plaza-independencia.png','maps/estatua.png','maps/colectivo.png','maps/padilla.png','maps/ninos.png','maps/centro-salud.png','maps/teatro-alberdi.png','maps/aca.png','maps/correo.png','maps/colegio-nacional.png','maps/tribunales.png','maps/estacion-mitre.png','maps/plaza-urquiza.png','maps/plaza-san-martin.png','maps/plaza-alberdi.png','maps/plaza-yrigoyen.png','maps/plaza-rivadavia.png','maps/portada.jpg',
     'maps/ODbL.txt','maps/ODbL-1.0.txt','maps/font.css','maps/font.ttf','maps/OFL-PressStart2P.txt'
 ]
 def main():

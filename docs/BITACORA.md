@@ -267,3 +267,81 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 **Cómo:** script de reemplazo sobre los archivos de texto (`github.com/Chatgpt-Prometheus/` y `Chatgpt-Prometheus/<repo>` pasan a `PrometheusIALab`), conservando los finales de línea de cada archivo. Hecho por Claude desde la nube.
 
 **Pendiente en cada PC con un clon de este repo:** `git remote set-url origin https://github.com/PrometheusIALab/<repo>.git` (GitHub redirige la dirección vieja, pero conviene actualizarla).
+
+## 12/12/2026 · Más tráfico, colectivos de colores y freno en rojo (publicado)
+
+**Pedido:** más autos y colectivos de otros colores; que el auto del jugador frene solo en rojo.
+
+**Cómo se hizo:**
+- Tráfico: de 25 a 80 vehículos, 16 de ellos colectivos (la siesta sigue guardando la mitad).
+- Colectivos en 5 colores: se repinta por píxeles lo verde de `maps/colectivo.png` (`BUS_TINTS`).
+- Destrabe: si un auto queda bloqueado 4 s por otro (no por semáforo), pasa. Nunca a través del jugador.
+- `city.redAhead()` (`maps/vector-city.js`): distancia a la línea de frenado con luz roja. `updatePlayer` limita la velocidad. Con amarillo no frena; si el rojo aparece cuando ya no alcanza, sigue.
+- `sw.js`: caché `v13`.
+
+**Verificado:** `node --test tests/vector.test.js`, 7 de 7 (nueva prueba de `redAhead`). En navegador a tamaño celular: el auto frena y arranca con el verde.
+
+**Pendiente:** OK del autor para commit y subida a `main`. Hospitales: falta confirmar ubicaciones antes de dibujar:
+- Hospital Padilla, Alberdi 550: manzana Alberdi, Lamadrid, La Rioja, Lavalle.
+- Hospital del Niño Jesús, Pje. Hungría 750: manzana Ayacucho, Chacabuco, Rondeau, Pje. Hungría.
+- Centro de Salud Zenón J. Santillán, Av. Avellaneda 750: entre Santa Fe y Marcos Paz (deducido de coordenadas).
+
+**Prompt de continuidad:** «Leé `docs/BITACORA.md` del repo `city-cruise-84-tucuman`. Con el OK de la prueba, subí a `main`; después, los tres hospitales en las ubicaciones confirmadas».
+
+## 12/12/2026 · Instituciones y plazas ilustradas (publicado)
+
+**Qué se hizo**
+- 9 edificios nuevos (Hospital Padilla, Hospital de Niños, Centro de Salud, Teatro Alberdi, Automóvil Club, Correo, Colegio Nacional, Tribunales, Estación Mitre) y 5 plazas (Urquiza, San Martín, Alberdi, Yrigoyen, Rivadavia), con imágenes generadas por el autor en Gemini (originales en su Drive, carpeta "imagenes city cruise").
+- El pasajero del taxi ahora dice "al Correo" / "al Teatro San Martín" en lugar de "a el".
+
+**Cómo**
+- Fondo gris quitado desde los bordes (OpenCV) y reducción a 256 px; las plazas se recortan al borde de la vereda. Archivos en `maps/`.
+- `LANDMARKS` y `PLAZAS` en `index.html`; rutas en `sw.js` (caché v14) y `tools/package_pages.py`.
+- Las coordenadas geográficas se pasan a píxeles del juego aplicando el giro y la escala de `VectorCity.create` (no usar las de `tucuman.json` sin convertir).
+
+**Ubicaciones usadas (a confirmar por el autor en la prueba)**
+- Con dirección publicada: Teatro Alberdi (Jujuy y C. Álvarez), ACA (C. Álvarez 901), Correo (25 de Mayo y Córdoba), Colegio Nacional (Muñecas 850), Tribunales (Pje. Vélez Sársfield 450), Estación Mitre (Corrientes 1045).
+- Inferido por la numeración de la calle: qué esquina ocupan el Teatro Alberdi, el ACA y el Correo.
+
+**Verificación**
+- `node --test tests/vector.test.js`: 7/7. Carga sin errores en navegador sin pantalla y revisión visual de cada lugar en el plano.
+
+**Pendiente**
+- OK del autor para subir a `main` (junto con tráfico, colectivos y freno en rojo).
+- Hospital de Niños (46 px) y Tribunales (91×52 px) quedan chicos porque un pasaje parte su manzana. Se pueden agrandar cerrando ese tramo del pasaje.
+
+**Prompt de continuidad**
+> Leé `docs/BITACORA.md`. Hay cambios en prueba sin subir a `main`. Con el OK del autor y sus correcciones de ubicación, corré `node --test tests/vector.test.js`, hacé commit y push.
+
+## 12/12/2026 · Correcciones de la primera prueba de instituciones (publicado)
+
+**Qué se hizo**
+- Pasajes Albert Sabín y Vélez Sársfield más angostos (ya eran de una mano) y con el eje corrido al norte: crecen el Hospital de Niños, Tribunales y las plazas Rivadavia e Yrigoyen.
+- La calle Congreso de Tucumán se rotula "CONGRESO".
+- Correo girado 90° y Colegio Nacional 180°, según las marcas del autor.
+
+**Cómo**
+- `ajustes` en `VectorCity.create` (ancho, vereda y corrimiento por nombre de calle), cargados desde `index.html`. Los lugares con `encima: true` se dibujan sobre la vereda. Caché v15.
+
+**Verificación**
+- `node --test tests/vector.test.js`: 8/8 (prueba nueva para `ajustes`) y revisión visual en navegador sin pantalla.
+
+**Continuidad**
+> Falta el OK del autor para subir a `main` todo lo que está en prueba.
+
+## 12/12/2026 · Publicación en `main` y cierre de la tanda
+
+**Qué se hizo:** con el OK del autor se subió a `main` todo lo que estaba en prueba: más tráfico, colectivos de colores, freno en rojo, 9 instituciones, 5 plazas, pasajes angostados, rótulo "CONGRESO" y giro del Correo y del Colegio Nacional. Las notas de "pendiente el OK" de las entradas anteriores quedan resueltas.
+
+**Código reutilizable**
+- `tools/recortar_ilustracion.py`: quita el fondo y recorta las ilustraciones generadas (edificios y plazas). Reproduce byte a byte los archivos probados con el Hospital Padilla y la Plaza Urquiza.
+- `ajustes` en `maps/vector-city.js`: ancho, vereda y corrimiento de una calle por nombre, para cualquier ciudad de OpenStreetMap.
+- `redAhead` en `maps/vector-city.js`: distancia de frenado ante un semáforo en rojo.
+- `LANDMARKS` con `rect`, `face` y `encima` en `index.html`: ubicar y girar un edificio respecto de una esquina real.
+
+**Cómo agregar otro edificio:** pedir la vista cenital con el frente hacia abajo, pasarla por el script, guardarla en `maps/`, sumar la entrada en `LANDMARKS` y la ruta en `sw.js` y `tools/package_pages.py`, y subir la versión de caché.
+
+**Pendiente:** que el autor lo pruebe en el celular. `tests/browser.mjs` mantiene la falla anterior ya documentada.
+
+**Prompt de continuidad**
+> Leé `docs/BITACORA.md` y `docs/MANZANAS.md` del repo PrometheusIALab/city-cruise-84-tucuman. Está todo publicado. Esperá las observaciones de la prueba; verificá con `node --test tests/vector.test.js` y subí a `main` solo con el OK del autor.
