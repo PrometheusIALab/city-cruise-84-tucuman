@@ -448,7 +448,9 @@ Son ubicaciones de juego; no se verificó que haya estaciones reales en esas esq
 
 **Pruebas:** frenando la carga en Chrome de la nube se reprodujo la pantalla de Edu; con el cambio se ve la portada. La recarga al actualizar no se probó con dos versiones reales. `vector.test.js` 8 de 8.
 
-**Pendiente:** OK de Edu para publicar y prueba en el celular.
+**Publicación:** Edu dio el OK y se subió a `main` el 13/12/2026.
+
+**Pendiente:** prueba en el celular.
 
 **Prompt de continuidad**
-> Leé esta entrada de `docs/BITACORA.md`. El cambio está en un commit local; publicar en `main` con el OK de Edu.
+> Leé esta entrada de `docs/BITACORA.md`. Preguntale a Edu si al abrir la app todavía ve el menú a medio cargar.
