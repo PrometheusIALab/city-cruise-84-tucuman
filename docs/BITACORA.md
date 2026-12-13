@@ -412,7 +412,11 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 **Medición** (auto quieto 90 s en Roca y Congreso, Chrome de la nube): antes 189 personas, 42 en pantalla y 12 pares encimados; después 63, 13 y 0. `vector.test.js` 8 de 8.
 
-**Pendiente:** OK de Edu para publicar y prueba en el celular.
+**Publicación:** Edu dio el OK y se subió a `main` el 13/12/2026.
+
+**Segunda medición** (seis puntos de la ciudad, auto quieto 75 s): antes 132 a 247 personas cargadas y hasta 8 pares encimados; después 62 a 81 y 0.
+
+**Pendiente:** prueba en el celular.
 
 **Prompt de continuidad**
-> Leé esta entrada de `docs/BITACORA.md`. El cambio está en un commit local; si Edu pide más o menos gente, ajustá las constantes de `maps/gente.js`.
+> Leé esta entrada de `docs/BITACORA.md`. Si Edu pide más o menos gente, ajustá las constantes de `maps/gente.js`.
