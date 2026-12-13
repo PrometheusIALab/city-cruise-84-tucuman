@@ -2,7 +2,9 @@
    Caminan por veredas y peatonales, y cruzan por la senda cuando el semáforo frena a los autos.
    No depende de Tucumán: usa el objeto que devuelve vector-city.js. */
 window.crearGente = function({ city, walks = [], peds, shirts, hair }){
-  const WALKERS = 130, PROMENADE = 45;            // en veredas y, aparte, en las peatonales
+  const WALKERS = 60, PROMENADE = 22;             // máximo en veredas y, aparte, en las peatonales
+  const METROS = 60;                              // como mucho un caminante cada tantos px de cuadra cercana
+  const ESPACIO = 18, MAX_CRUCE = 12;             // separación al aparecer y máximo de gente en sendas
   const rnd = Math.random, pick = a => a[Math.floor(rnd()*a.length)];
   const deg = city.nodes.map(() => []);
   for (const e of city.edges){ deg[e.u].push(e); if (e.v !== e.u) deg[e.v].push(e); }
@@ -25,33 +27,38 @@ window.crearGente = function({ city, walks = [], peds, shirts, hair }){
     const n = city.nearest(x, y);
     return !(n && n.d < n.e.half - .5) && env.surfAt(x, y) !== 3;
   }
+  const free = (x, y, d) => !peds.some(o => Math.abs(o.x-x) < d && Math.abs(o.y-y) < d);
   const inView = (x, y, env, m) => Math.abs(x-env.cam.x) < env.vw/2+m && Math.abs(y-env.cam.y) < env.vh/2+m;
 
-  let near = [], nearWalks = [], nearAt = null;
+  let near = [], nearWalks = [], nearAt = null, cupo = WALKERS;
   function refresh(env){
     if (nearAt && Math.hypot(env.cam.x-nearAt.x, env.cam.y-nearAt.y) < 80) return;
     nearAt = { x: env.cam.x, y: env.cam.y };
     near = city.edges.filter(e => e.len > 12 && inView(e.x+e.dx*e.len/2, e.y+e.dy*e.len/2, env, 190));
+    // En los bordes del plano hay pocas cuadras: ahí entra menos gente.
+    cupo = Math.min(WALKERS, Math.floor(near.reduce((s, e) => s + e.len, 0) / METROS));
     nearWalks = walks.filter(w => inView((w.x0+w.x1)/2, (w.y0+w.y1)/2, env, Math.hypot(w.x1-w.x0, w.y1-w.y0)/2 + 60));
   }
   function spawnWalker(env, anywhere){
     if (!near.length) return;
     const e = pick(near), p = { kind: 'vereda', e, t: rnd()*e.len, side: rnd() < .5 ? 1 : -1, dir: rnd() < .5 ? 1 : -1, jit: rnd()*4-2, ...look() };
     onEdge(p);
-    if (sidewalk(p.x, p.y, env) && (anywhere || !inView(p.x, p.y, env, 8))) peds.push(p);
+    if (sidewalk(p.x, p.y, env) && free(p.x, p.y, ESPACIO) && (anywhere || !inView(p.x, p.y, env, 8))) peds.push(p);
   }
   function spawnPromenade(env, anywhere){
     if (!nearWalks.length) return;
     const w = pick(nearWalks), len = Math.hypot(w.x1-w.x0, w.y1-w.y0) || 1;
     const p = { kind: 'peatonal', w, len, t: rnd()*len, off: (rnd()*2-1)*Math.max(0, w.half-3), dir: rnd() < .5 ? 1 : -1, ...look() };
     onWalk(p);
-    if (anywhere || !inView(p.x, p.y, env, 8)) peds.push(p);
+    if (free(p.x, p.y, ESPACIO) && (anywhere || !inView(p.x, p.y, env, 8))) peds.push(p);
   }
-  // Grupo de 1 a 3 personas que espera en el cordón de una senda.
+  // Grupo de 1 o 2 personas que espera en el cordón de una senda. Uno solo por esquina.
   function spawnGroup(s){
-    const z = s.z, side = rnd() < .5 ? 1 : -1, far = z.hw + 7, n = 1 + Math.floor(rnd()*3);
+    const z = s.z, side = rnd() < .5 ? 1 : -1, far = z.hw + 7, n = 1 + Math.floor(rnd()*2);
+    const cx = z.x + z.uy*far*side, cy = z.y - z.ux*far*side;
+    if (peds.some(o => o.kind === 'cruce' && !o.go && Math.hypot(o.x-cx, o.y-cy) < 45)) return;
     for (let k = 0; k < n; k++){
-      const p = { kind: 'cruce', s, side, q: -far - rnd()*3, far, along: (k - (n-1)/2)*4, go: false, ...look() };
+      const p = { kind: 'cruce', s, side, q: -far - rnd()*3, far, along: (k - (n-1)/2)*8, go: false, ...look() };
       p.sp = 14 + rnd()*5; onZebra(p); s.busy++; peds.push(p);
     }
   }
@@ -85,9 +92,9 @@ window.crearGente = function({ city, walks = [], peds, shirts, hair }){
           p.e = next; p.dir = dir; p.side = hand*dir; p.t = dir > 0 ? 0 : next.len;
         } else { p.dir = -p.dir; p.t = old.t; }
       }
-      // Quien se corrió lejos de la vereda vuelve de a poco.
-      const lejos = Math.abs(p.jit) > 2;
-      if (lejos) p.jit -= Math.sign(p.jit)*Math.min(Math.abs(p.jit)-2, p.sp*dt);
+      // Cada sentido va por su mano; quien se corrió de la vereda vuelve de a poco.
+      const mano = p.side*p.dir*2.5, lejos = Math.abs(p.jit) > 3;
+      p.jit += Math.max(-p.sp*dt, Math.min(p.sp*dt, mano - p.jit));
       onEdge(p);
       if (!lejos && !sidewalk(p.x, p.y, env)){ Object.assign(p, old); p.dir = -old.dir; return; }
     }
@@ -152,12 +159,17 @@ window.crearGente = function({ city, walks = [], peds, shirts, hair }){
       if (!dodge(p, dt, env)){ if (p.kind === 'cruce') cross(p, dt, env); else walk(p, dt, env); }
       if (p.gone) peds.splice(i, 1);
     }
+    // Los que cruzaron se suman a la vereda: si sobran, se van los que no se ven.
+    let sobran = peds.reduce((n, p) => n + (p.kind === 'vereda'), 0) - cupo;
+    for (let i = peds.length-1; i >= 0 && sobran > 0; i--)
+      if (peds[i].kind === 'vereda' && !inView(peds[i].x, peds[i].y, env, 8)){ peds.splice(i, 1); sobran--; }
     let nv = 0, np = 0;
     for (const p of peds) if (p.kind === 'vereda') nv++; else if (p.kind === 'peatonal') np++;
-    for (let k = first ? 900 : 4; k > 0 && nv < WALKERS; k--){ const n = peds.length; spawnWalker(env, first); nv += peds.length - n; }
+    for (let k = first ? 900 : 4; k > 0 && nv < cupo; k--){ const n = peds.length; spawnWalker(env, first); nv += peds.length - n; }
     for (let k = first ? 200 : 2; k > 0 && np < PROMENADE; k--){ const n = peds.length; spawnPromenade(env, first); np += peds.length - n; }
+    let enSenda = peds.reduce((n, p) => n + (p.kind === 'cruce'), 0);
     for (const s of sendas)
-      if (!s.busy && inView(s.z.x, s.z.y, env, 140) && (first || !inView(s.z.x, s.z.y, env, 10))) spawnGroup(s);
+      if (enSenda < MAX_CRUCE && !s.busy && inView(s.z.x, s.z.y, env, 140) && (first || !inView(s.z.x, s.z.y, env, 10))){ const n = peds.length; spawnGroup(s); enSenda += peds.length - n; }
     first = false;
   }
   // ¿Hay alguien cruzando justo delante de este vehículo? El tráfico lo espera.

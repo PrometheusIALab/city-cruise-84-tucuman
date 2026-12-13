@@ -400,3 +400,19 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 **Prompt de continuidad**
 > Leé esta entrada de `docs/BITACORA.md`. Preguntale a Edu cómo le fue en el celular con la portada y el auto entre peatones.
+
+## 13/12/2026 · Menos gente y sin amontonamientos
+
+**Qué se hizo** (pedido de Edu, con capturas de Av. Roca)
+- Máximo de caminantes: de 130 a 60 en veredas y de 45 a 22 en peatonales; menos en los bordes del plano.
+- Los que terminan de cruzar ya no se acumulan: el excedente sale fuera de la pantalla.
+- Grupos de cruce de 1 o 2 personas, uno por esquina y 12 como máximo. Cada sentido camina por su carril.
+
+**Cómo:** `maps/gente.js` (constantes `WALKERS`, `PROMENADE`, `METROS`, `ESPACIO`, `MAX_CRUCE`) y `sw.js` (caché `v19`).
+
+**Medición** (auto quieto 90 s en Roca y Congreso, Chrome de la nube): antes 189 personas, 42 en pantalla y 12 pares encimados; después 63, 13 y 0. `vector.test.js` 8 de 8.
+
+**Pendiente:** OK de Edu para publicar y prueba en el celular.
+
+**Prompt de continuidad**
+> Leé esta entrada de `docs/BITACORA.md`. El cambio está en un commit local; si Edu pide más o menos gente, ajustá las constantes de `maps/gente.js`.
