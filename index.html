@@ -125,11 +125,12 @@ canvas{display:block;width:100%;height:100%;image-rendering:crisp-edges;image-re
     </div>
   </div>
   <a id="map-attribution" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
-  <!-- Portada (solo Tucumán, al abrir): la ilustración con el título en el cielo; un toque pasa al menú. -->
-  <div id="cover" hidden role="button" tabindex="0" aria-label="Empezar">
+  <!-- Portada (solo Tucumán, al abrir): se ve desde el primer instante, mientras carga, para que no asome el menú a medio armar. -->
+  <div id="cover" role="button" tabindex="0" aria-label="Empezar">
     <h1>CITY CRUISE<span class="yr">'84</span><span class="ed">TUCUMÁN</span></h1>
-    <p class="tap">TOCÁ PARA EMPEZAR</p>
+    <p class="tap">CARGANDO…</p>
   </div>
+  <script>if (new URLSearchParams(location.search).get('mapa') === 'clasico') document.getElementById('cover').hidden = true;</script>
   <!-- Menú: abajo y chico, para que se vea la ciudad andando detrás. -->
   <div id="start">
     <div class="card">
@@ -177,11 +178,11 @@ if(city) {
   const heading = panel.closest('.card').querySelector('h1'); if(heading) heading.innerHTML = "CITY CRUISE<span class=\"yr\">'84 · TUCUMÁN</span>";
   document.getElementById('map-credits').hidden=false;
   // Portada con la ilustración: solo al abrir; un toque (o una tecla) la deja ver el menú.
-  const cover = document.getElementById('cover'); cover.hidden = false;
+  const cover = document.getElementById('cover'); cover.querySelector('.tap').textContent = 'TOCÁ PARA EMPEZAR';
   const enter = () => { if (cover.classList.contains('gone')) return; cover.classList.add('gone'); setTimeout(() => { cover.hidden = true; }, 900); };   // ya invisible, sigue atajando un segundo toque sobre el enlace de abajo
   cover.addEventListener('click', enter);
   addEventListener('keydown', enter, { once: true });
-}
+} else document.getElementById('cover').hidden = true;
 const cityKey=key=>city?key+'.tucuman.v2':key;   // v2: el plano se enderezó, las posiciones guardadas en v1 ya no coinciden
 
 // ---------- Mundo: constantes ----------
@@ -2192,9 +2193,11 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').then(reg => {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
   });
-  let recargando = false;
+  // Si ya tocaste la pantalla no se recarga: la versión nueva entra la próxima vez que abras.
+  let recargando = false, tocado = false;
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { tocado = true; }, { once: true, capture: true });
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (habiaVersion && !recargando) { recargando = true; location.reload(); }
+    if (habiaVersion && !recargando && !tocado) { recargando = true; location.reload(); }
   });
 }
 </script>
