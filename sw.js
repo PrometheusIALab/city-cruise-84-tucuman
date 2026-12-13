@@ -1,7 +1,7 @@
 /* Caché aislada por ámbito. No tocar otras aplicaciones de este origen. */
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'city-cruise-tucuman::' + SCOPE.pathname + '::';
-const CACHE = PREFIX + 'v17';
+const CACHE = PREFIX + 'v18';
 const PATHS = ['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png',
   './maps/vector-city.js','./maps/gente.js','./maps/vehiculos.js','./maps/manzanas.js','./maps/tucuman-data.js','./maps/font.css','./maps/font.ttf','./maps/OFL-PressStart2P.txt',
   './maps/tucuman.json','./maps/casa-gobierno.png', './maps/catedral.png', './maps/san-francisco.png', './maps/casa-historica.png', './maps/teatro-san-martin.png', './maps/plaza-independencia.png', './maps/estatua.png', './maps/colectivo.png', './maps/padilla.png', './maps/ninos.png', './maps/centro-salud.png', './maps/teatro-alberdi.png', './maps/aca.png', './maps/correo.png', './maps/colegio-nacional.png', './maps/tribunales.png', './maps/estacion-mitre.png', './maps/plaza-urquiza.png', './maps/plaza-san-martin.png', './maps/plaza-alberdi.png', './maps/plaza-yrigoyen.png', './maps/plaza-rivadavia.png', './maps/portada.jpg','./maps/ODbL.txt','./maps/ODbL-1.0.txt'].map(p=>new URL(p,SCOPE).href);

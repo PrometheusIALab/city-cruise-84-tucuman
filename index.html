@@ -49,7 +49,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:crisp-edges;image-re
 #cover{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:space-between;box-sizing:border-box;
   padding:max(7vh,36px) 16px max(7vh,36px);cursor:pointer;background:#2a1838 url(maps/portada.jpg) center bottom/cover no-repeat;transition:opacity .5s}
 #cover[hidden]{display:none}
-#cover.gone{opacity:0;pointer-events:none}
+#cover.gone{opacity:0}
 #cover h1{margin:0;text-align:center;font-family:"Press Start 2P",monospace;font-size:clamp(24px,8.5vw,44px);line-height:1.35;color:#f4f1e6;
   text-shadow:4px 4px 0 var(--red),0 0 22px rgba(20,8,40,.7)}
 #cover .yr{display:block;color:var(--accent);font-size:.8em;text-shadow:3px 3px 0 #000}
@@ -178,7 +178,7 @@ if(city) {
   document.getElementById('map-credits').hidden=false;
   // Portada con la ilustración: solo al abrir; un toque (o una tecla) la deja ver el menú.
   const cover = document.getElementById('cover'); cover.hidden = false;
-  const enter = () => { if (cover.classList.contains('gone')) return; cover.classList.add('gone'); setTimeout(() => { cover.hidden = true; }, 520); };
+  const enter = () => { if (cover.classList.contains('gone')) return; cover.classList.add('gone'); setTimeout(() => { cover.hidden = true; }, 900); };   // ya invisible, sigue atajando un segundo toque sobre el enlace de abajo
   cover.addEventListener('click', enter);
   addEventListener('keydown', enter, { once: true });
 }
@@ -1373,7 +1373,7 @@ function updateTraffic(dt){
   }
 }
 function updatePeds(dt){
-  if (gente) gente.update(dt, { cam, vw, vh, clock, car, surfAt });
+  if (gente) gente.update(dt, { cam, vw, vh, clock, car, surfAt, driving: gear !== 'N' || keys.size > 0 });
   else for (const p of peds){
     const near = Math.abs(p.x-car.x) < 18 && Math.abs(p.y-car.y) < 18;
     if (!near){ p.p += p.dir * p.sp * dt; p.step += dt; }

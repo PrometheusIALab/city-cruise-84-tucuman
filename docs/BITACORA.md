@@ -383,3 +383,18 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 **Prompt de continuidad**
 > Leé esta entrada de `docs/BITACORA.md`. La cantidad de gente se ajusta con `WALKERS` y `PROMENADE` en `maps/gente.js`, y en qué semáforos cruzan, con el filtro `L.id % 3`. Para publicar cambios nuevos en `main`, pedí el OK de Edu.
+
+## 13/12/2026 · Portada que saltaba a la ciudad clásica y auto trabado entre peatones
+
+**Qué se hizo** (dos fallas que informó Edu con capturas)
+- Portada: un doble toque sobre "Tocá para empezar" abría la ciudad clásica, porque el segundo toque caía en el enlace "Cambiar a ciudad clásica", que está debajo. La portada ahora ataja los toques hasta los 900 ms.
+- Peatones (Tucumán): quien quedaba parado adelante o detrás del auto lo trababa. Ahora, si el auto quiere moverse y está frenado, el peatón se corre al costado.
+
+**Cómo:** `index.html` (portada y aviso `driving` a `gente.update`), `maps/gente.js` (`dodge` y `reanchor`), `sw.js` (caché `v18`).
+
+**Pruebas:** en Chrome de la nube se reprodujeron las dos fallas antes del cambio y no se repitieron después (marcha atrás y primera; peatones de peatonal, vereda y cruce). `vector.test.js` 8 de 8. La ciudad clásica no se modificó en sus peatones.
+
+**Pendiente:** OK de Edu para publicar y prueba en el celular.
+
+**Prompt de continuidad**
+> Leé esta entrada de `docs/BITACORA.md`. El cambio está en un commit local; publicar en `main` solo con el OK de Edu.

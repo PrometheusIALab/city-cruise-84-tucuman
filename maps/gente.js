@@ -85,8 +85,11 @@ window.crearGente = function({ city, walks = [], peds, shirts, hair }){
           p.e = next; p.dir = dir; p.side = hand*dir; p.t = dir > 0 ? 0 : next.len;
         } else { p.dir = -p.dir; p.t = old.t; }
       }
+      // Quien se corrió lejos de la vereda vuelve de a poco.
+      const lejos = Math.abs(p.jit) > 2;
+      if (lejos) p.jit -= Math.sign(p.jit)*Math.min(Math.abs(p.jit)-2, p.sp*dt);
       onEdge(p);
-      if (!sidewalk(p.x, p.y, env)){ Object.assign(p, old); p.dir = -old.dir; return; }
+      if (!lejos && !sidewalk(p.x, p.y, env)){ Object.assign(p, old); p.dir = -old.dir; return; }
     }
     if (facing(old, p.x, p.y, env.car)){ Object.assign(p, old); return; }
     p.step += dt;
@@ -114,13 +117,39 @@ window.crearGente = function({ city, walks = [], peds, shirts, hair }){
     }
   }
 
+  // Después de correrse, la posición nueva pasa a ser su lugar en la vereda, la peatonal o la senda.
+  function reanchor(p){
+    if (p.kind === 'cruce'){
+      const z = p.s.z, dx = p.x-z.x, dy = p.y-z.y;
+      p.q = (-dx*z.uy + dy*z.ux)*p.side; p.along = dx*z.ux + dy*z.uy;
+    } else if (p.kind === 'peatonal'){
+      const w = p.w, ux = (w.x1-w.x0)/p.len, uy = (w.y1-w.y0)/p.len, dx = p.x-w.x0, dy = p.y-w.y0;
+      p.t = Math.max(0, Math.min(p.len, dx*ux + dy*uy)); p.off = -dx*uy + dy*ux;
+    } else {
+      const e = p.e, dx = p.x-e.x, dy = p.y-e.y;
+      p.t = Math.max(0, Math.min(e.len, dx*e.dx + dy*e.dy));
+      p.jit = (-dx*e.dy + dy*e.dx)*p.side - e.half - e.sw/2;
+    }
+  }
+  // Si el auto quiere moverse y está frenado, quien lo tapa (adelante o atrás) se corre al costado.
+  function dodge(p, dt, env){
+    const { car } = env, fx = Math.sin(car.a), fy = -Math.cos(car.a), dx = p.x-car.x, dy = p.y-car.y;
+    const lat = dy*fx - dx*fy;
+    if (!env.driving || Math.abs(car.v) > 10 || Math.abs(dx*fx + dy*fy) > 16 || Math.abs(lat) > 9){ p.away = 0; return false; }
+    p.away = p.away || (lat < 0 ? -1 : 1);
+    const x = p.x - fy*p.away*24*dt, y = p.y + fx*p.away*24*dt;
+    if (env.surfAt(x, y) === 3) p.away = -p.away;                  // pared: sale por el otro lado
+    else { p.x = x; p.y = y; p.step += dt; reanchor(p); }
+    return true;
+  }
+
   let first = true;
   function update(dt, env){
     refresh(env);
     for (let i = peds.length-1; i >= 0; i--){
       const p = peds[i];
       if (!inView(p.x, p.y, env, 230)){ if (p.kind === 'cruce') p.s.busy--; peds.splice(i, 1); continue; }
-      if (p.kind === 'cruce') cross(p, dt, env); else walk(p, dt, env);
+      if (!dodge(p, dt, env)){ if (p.kind === 'cruce') cross(p, dt, env); else walk(p, dt, env); }
       if (p.gone) peds.splice(i, 1);
     }
     let nv = 0, np = 0;
