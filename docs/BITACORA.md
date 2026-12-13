@@ -394,7 +394,9 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 **Pruebas:** en Chrome de la nube se reprodujeron las dos fallas antes del cambio y no se repitieron después (marcha atrás y primera; peatones de peatonal, vereda y cruce). `vector.test.js` 8 de 8. La ciudad clásica no se modificó en sus peatones.
 
-**Pendiente:** OK de Edu para publicar y prueba en el celular.
+**Publicación:** Edu dio el OK y se subió a `main` el 13/12/2026.
+
+**Pendiente:** prueba en el celular.
 
 **Prompt de continuidad**
-> Leé esta entrada de `docs/BITACORA.md`. El cambio está en un commit local; publicar en `main` solo con el OK de Edu.
+> Leé esta entrada de `docs/BITACORA.md`. Preguntale a Edu cómo le fue en el celular con la portada y el auto entre peatones.
