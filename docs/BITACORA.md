@@ -362,3 +362,22 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 **Prompt de continuidad**
 > Leé esta entrada de `docs/BITACORA.md`. Cloudflare Pages publica solo con cada push a `main`. La música de Chaikovski ya usa las notas de la partitura de Jurgenson (IMSLP n.º 932412) y no depende de flutetunes.com. Si Edu escucha algo raro en la segunda vuelta del tema (compases 18 a 34 de `CHAI_MEL` en `index.html`), comparalo con la página 2 de esa partitura antes de cambiar notas, y no agregues adornos que no estén escritos.
+
+## 13/12/2026 · Gente caminando, cruces con semáforo, ambulancias y patrulleros
+
+**Qué se hizo** (pedido de Edu, solo en la edición Tucumán)
+- Peatones que caminan por las veredas y las peatonales (antes la edición Tucumán no tenía).
+- En dos de cada tres esquinas con semáforo, grupos de 1 a 3 personas esperan en el cordón y cruzan por la senda cuando los autos de esa calle tienen rojo. El tráfico los espera. Si el auto del jugador les tapa el paso, a los 2 segundos vuelven atrás.
+- Ambulancias y patrulleros entre el tráfico, con balizas que alternan. Dibujo propio en píxeles; las imágenes que mandó Edu se usaron solo como referencia y no se copiaron al juego. La ambulancia lleva una cruz azul (se evitó la cruz roja, que es un emblema protegido).
+
+**Cómo**
+- `maps/gente.js` (nuevo, reutilizable con cualquier mapa de `vector-city.js`) y `maps/vehiculos.js` (nuevo).
+- En `index.html`: carga de los dos archivos, reparto de ambulancias y patrulleros en el tráfico y espera de los autos ante quien está cruzando.
+- `sw.js` (caché `v17`) y `tools/package_pages.py` incluyen los archivos nuevos.
+
+**Pruebas:** `node --test tests/vector.test.js` pasa (8 de 8). Prueba en Chrome de la nube, vista de celular 390 × 780: sin errores; unas 90 personas completaron el cruce en 35 segundos, ninguna empezó a cruzar sin rojo ni quedó caminando sobre el asfalto. No se probó en un teléfono real.
+
+**Pendiente:** OK de Edu para publicar en `main` y prueba en el celular.
+
+**Prompt de continuidad**
+> Leé esta entrada de `docs/BITACORA.md`. La cantidad de gente se ajusta con `WALKERS` y `PROMENADE` en `maps/gente.js`, y en qué semáforos cruzan, con el filtro `L.id % 3`. Publicar en `main` solo con el OK de Edu.

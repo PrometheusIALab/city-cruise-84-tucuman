@@ -147,6 +147,8 @@ canvas{display:block;width:100%;height:100%;image-rendering:crisp-edges;image-re
 </div>
 <script src="maps/manzanas.js"></script>
 <script src="maps/vector-city.js"></script>
+<script src="maps/gente.js"></script>
+<script src="maps/vehiculos.js"></script>
 <script src="maps/tucuman-data.js"></script>
 <script>
 (() => {
@@ -679,6 +681,7 @@ try { const x = JSON.parse(localStorage.getItem(EXTRA_KEY) || 'null');
 function saveExtra(){ try { localStorage.setItem(EXTRA_KEY, JSON.stringify(extra)); } catch(e){} }
 
 const traffic = [];
+const AMBULANCE = VEHICULOS.ambulancia(), POLICE = VEHICULOS.patrullero();
 const TRAFFIC_N = 40;
 if(city){
   for(let n=0;n<400 && traffic.length<80;n++){
@@ -687,6 +690,9 @@ if(city){
     // Cada quinto vehículo es un colectivo (más largo y más lento), de cinco colores.
     const bus=traffic.length%5===2;
     traffic.push({...d,wait:0,ghost:0,spr:bus?BUSES[Math.floor(traffic.length/5)%BUSES.length]:carSprite(CAR_COLORS[n%CAR_COLORS.length]),base:bus?22:28+(n%5)*2,long:bus?10:0});
+    // Algunos autos pasan a ser ambulancias y patrulleros.
+    const t=traffic[traffic.length-1], sos=bus?null:traffic.length%13===4?AMBULANCE:traffic.length%9===4?POLICE:null;
+    if(sos){ t.spr=sos[0]; t.spr2=sos[1]; t.base=36; if(sos===AMBULANCE)t.long=2; }
   }
 } else for (let n=0, tries=0; n<TRAFFIC_N && tries<2000; tries++){
   const i = Math.floor(Math.random()*(NB+1)), j = Math.floor(Math.random()*(NB+1)), d = Math.floor(Math.random()*4);
@@ -714,6 +720,8 @@ function placePed(pd){
   else if (side === 2){ pd.x = ox+RING-q; pd.y = oy+RING; } else { pd.x = ox; pd.y = oy+RING-q; }
 }
 peds.forEach(placePed);
+// Tucumán: peatones en veredas y peatonales, y cruces con el semáforo en rojo.
+const gente = city ? crearGente({ city, walks: PEATONALES.map(p => p.walk), peds, shirts: SHIRTS, hair: HAIR }) : null;
 
 // ---------- Nubes (v0.8: nubes blancas semitransparentes con su sombra) ----------
 // Cada nube es un grupo de círculos: base gris clara y cuerpo blanco, estilo pixel.
@@ -1325,7 +1333,7 @@ function updateTraffic(dt){
       const jam=!c.ghost&&traffic.some(o=>o!==c&&ahead(o));
       c.wait=jam&&!red?c.wait+dt:0;
       if(c.wait>4){c.ghost=1.5;c.wait=0;}
-      if(!red&&!ahead(car)&&!jam)city.advance(c,dt,undefined,closed?e=>closed.set.has(e):undefined);
+      if(!red&&!ahead(car)&&!jam&&!gente.blocking(c))city.advance(c,dt,undefined,closed?e=>closed.set.has(e):undefined);
     }
     return;
   }
@@ -1365,7 +1373,8 @@ function updateTraffic(dt){
   }
 }
 function updatePeds(dt){
-  for (const p of peds){
+  if (gente) gente.update(dt, { cam, vw, vh, clock, car, surfAt });
+  else for (const p of peds){
     const near = Math.abs(p.x-car.x) < 18 && Math.abs(p.y-car.y) < 18;
     if (!near){ p.p += p.dir * p.sp * dt; p.step += dt; }
     placePed(p);
@@ -1580,7 +1589,7 @@ function render(dt){
 
   // Tráfico
   for (const c of traffic){ const x = Math.round(c.x - ox), y = Math.round(c.y - oy);
-    if (c.off || x < -20 || y < -20 || x > vw+20 || y > vh+20) continue; drawCar(c.spr, x, y, c.a); }
+    if (c.off || x < -20 || y < -20 || x > vw+20 || y > vh+20) continue; drawCar(c.spr2 && (clock*4|0)%2 ? c.spr2 : c.spr, x, y, c.a); }
 
   if(city){ drawLots(ox, oy); drawEvent(ox, oy); }
   drawTaxi(ox, oy);
@@ -2145,7 +2154,7 @@ if(['localhost','127.0.0.1','[::1]'].includes(location.hostname) && new URLSearc
     state:taxi.state,pick:taxi.pick,drop:taxi.drop,v:car.v,gear,street:city?.street(car.x,car.y),surface:surfAt(car.x,car.y)});
   // Prueba de destinos con nombre: deja al pasajero arriba como si hubiera subido en (x,y).
   window.cityCruiseBoard=(x=car.x,y=car.y)=>{taxi.on=true;taxi.pick={...curbSpot(),rx:x,ry:y};taxi.state='board';taxi.t=1;};
-  window.cityCruiseDebug={world,city,LOTS,ZONES,CITY_EXIT,extra,hw,LANDMARKS,PLAZAS,traffic,car,ev,closed:()=>closed,evStart,setHour:h=>{DAY_START=((h-clock/DAY_LEN*24)%24+24)%24;}};
+  window.cityCruiseDebug={gente,peds,cam,clock:()=>clock,world,city,LOTS,ZONES,CITY_EXIT,extra,hw,LANDMARKS,PLAZAS,traffic,car,ev,closed:()=>closed,evStart,setHour:h=>{DAY_START=((h-clock/DAY_LEN*24)%24+24)%24;}};
 }
 let last = performance.now();
 function frame(t){
