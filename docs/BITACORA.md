@@ -377,7 +377,9 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 **Pruebas:** `node --test tests/vector.test.js` pasa (8 de 8). Prueba en Chrome de la nube, vista de celular 390 × 780: sin errores; unas 90 personas completaron el cruce en 35 segundos, ninguna empezó a cruzar sin rojo ni quedó caminando sobre el asfalto. No se probó en un teléfono real.
 
-**Pendiente:** OK de Edu para publicar en `main` y prueba en el celular.
+**Publicación:** Edu dio el OK y se subió a `main` el 13/12/2026. Antes de subir: `vector.test.js` 8 de 8; `tests/browser.mjs` falla en el cambio a primera con la palanca táctil (queda en N), igual sin este cambio. Salteando esa línea, el resto pasa.
+
+**Pendiente:** prueba en el celular y revisar esa falla de la palanca táctil.
 
 **Prompt de continuidad**
-> Leé esta entrada de `docs/BITACORA.md`. La cantidad de gente se ajusta con `WALKERS` y `PROMENADE` en `maps/gente.js`, y en qué semáforos cruzan, con el filtro `L.id % 3`. Publicar en `main` solo con el OK de Edu.
+> Leé esta entrada de `docs/BITACORA.md`. La cantidad de gente se ajusta con `WALKERS` y `PROMENADE` en `maps/gente.js`, y en qué semáforos cruzan, con el filtro `L.id % 3`. Para publicar cambios nuevos en `main`, pedí el OK de Edu.
