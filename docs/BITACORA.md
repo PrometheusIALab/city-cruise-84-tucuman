@@ -420,3 +420,19 @@ Es un tercer botón en el menú (`#goTour`), que aparece solo en Tucumán.
 
 **Prompt de continuidad**
 > Leé esta entrada de `docs/BITACORA.md`. Si Edu pide más o menos gente, ajustá las constantes de `maps/gente.js`.
+
+## 13/12/2026 · Tres estaciones de servicio nuevas
+
+**Qué se hizo** (pedido de Edu): ahora hay cuatro, una hacia cada extremo.
+- Sureste (ya estaba): Av. Roca y 9 de Julio.
+- Noroeste: Av. Mitre y Santa Fe.
+- Noreste: Av. Sarmiento y Balcarce.
+- Suroeste: Av. Roca y Av. Alem.
+
+Son ubicaciones de juego; no se verificó que haya estaciones reales en esas esquinas.
+
+**Cómo:** `LOTS` en `index.html`, con `cornerLot` (reutilizable para sumar más). `sw.js` caché `v20`.
+
+**Pruebas:** en Chrome de la nube se cargó nafta en las cuatro; `vector.test.js` 8 de 8. Publicado en `main` con el OK de Edu.
+
+**Pendiente:** prueba en el celular.

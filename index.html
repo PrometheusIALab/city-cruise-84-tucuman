@@ -588,7 +588,12 @@ function cornerLot(a, b, sx, sy, kind){
   POIS.push({ x: lot.x + L/2, y: lot.y + L/2, kind });
   return lot;
 }
-if (city) LOTS = [cornerLot('Avenida General Roca', '9 de Julio', 1, -1, 'fuel'), cornerLot('Santiago del Estero', '25 de Mayo', 1, -1, 'food')].filter(Boolean);
+// Cuatro estaciones, una hacia cada extremo del plano (sureste, noroeste, noreste y suroeste), y la comida rápida.
+if (city) LOTS = [cornerLot('Avenida General Roca', '9 de Julio', 1, -1, 'fuel'),
+  cornerLot('Avenida Mitre', 'Santa Fe', 1, -1, 'fuel'),
+  cornerLot('Avenida Sarmiento', 'Balcarce', -1, 1, 'fuel'),
+  cornerLot('Avenida General Roca', 'Avenida Leandro N. Alem', 1, -1, 'fuel'),
+  cornerLot('Santiago del Estero', '25 de Mayo', 1, -1, 'food')].filter(Boolean);
 // Se dibujan en pantalla en cada cuadro, no sobre el plano grande: en celulares, dibujar en el plano ya pintado lo dejaba sin manzanas.
 function drawLots(ox, oy){ for (const L of LOTS){ if (L.x - ox > vw || L.y - oy > vh || L.x + L.L - ox < 0 || L.y + L.L - oy < 0) continue;
   for (const [x, y, w, h, c] of L.draw){ ctx.fillStyle = c; ctx.fillRect(Math.round(x) - ox, Math.round(y) - oy, w, h); } } }
